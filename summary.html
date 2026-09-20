@@ -137,7 +137,7 @@
 
 <header class="navbar">
 
-    <div class="logo">🍽 SmartCanteen</div>
+    <div class="logo">🍽 SmartRestaurant</div>
 
     <nav>
         <a href="index.html">Home</a>
@@ -220,30 +220,30 @@
 
         <div class="summary-card">
 
-    <h2>Payment</h2>
+            <h2>Payment</h2>
 
-    <div class="payment-section">
+            <div class="payment-section">
 
-        <label class="payment-option">
-            <input
-                type="radio"
-                name="payment"
-                value="UPI"
-                checked>
-            GPay / UPI
-        </label>
+                <label class="payment-option">
+                    <input
+                        type="radio"
+                        name="payment"
+                        value="UPI"
+                        checked>
+                    GPay / UPI
+                </label>
 
-        <label class="payment-option">
-            <input
-                type="radio"
-                name="payment"
-                value="Card">
-            Debit / Credit Card
-        </label>
+                <label class="payment-option">
+                    <input
+                        type="radio"
+                        name="payment"
+                        value="Card">
+                    Debit / Credit Card
+                </label>
 
-    </div>
+            </div>
 
-</div>
+        </div>
 
 
         <div class="summary-card grand-total-card">
@@ -277,42 +277,78 @@
     <p>© 2026 Smart Canteen. All rights reserved.</p>
 
 </footer>
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
 <script src="script.js"></script>
 
 <script>
 function makePayment() {
-    var selectedPayment = document.querySelector('input[name="payment"]:checked');
+
+    var selectedPayment =
+        document.querySelector(
+            'input[name="payment"]:checked'
+        );
 
     if (!selectedPayment) {
-        alert("Please select a payment method");
+        alert(
+            "Please select a payment method"
+        );
         return;
     }
 
-    var totalText = document.getElementById("summaryGrandTotal").innerText;
-    var total = totalText.replace(/[₹,]/g, "").trim();
+    var totalText =
+        document.getElementById(
+            "summaryGrandTotal"
+        ).innerText;
 
-    if (!total || parseFloat(total) <= 0) {
-        alert("Invalid payment amount");
+    var total =
+        totalText
+            .replace(/[₹,]/g, "")
+            .trim();
+
+    if (
+        !total ||
+        parseFloat(total) <= 0
+    ) {
+        alert(
+            "Invalid payment amount"
+        );
         return;
     }
 
-    localStorage.setItem("totalAmount", total);
-    localStorage.setItem("paymentAmount", total);
-    localStorage.setItem("selectedPaymentMethod", selectedPayment.value);
+    localStorage.setItem(
+        "totalAmount",
+        total
+    );
 
-    if (selectedPayment.value === "UPI") {
-        window.location.href = "qr.html";
+    localStorage.setItem(
+        "paymentAmount",
+        total
+    );
+
+    localStorage.setItem(
+        "selectedPaymentMethod",
+        selectedPayment.value
+    );
+
+    if (
+        selectedPayment.value === "UPI"
+    ) {
+        window.location.href =
+            "qr.html";
     } else {
-        alert("Card payment can be added separately.");
+        alert(
+            "Card payment can be added separately."
+        );
     }
 }
 </script>
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script src="script.js?v=2"></script>
 
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script src="script.js?v=2"></script>
 
 </body>
 </html>

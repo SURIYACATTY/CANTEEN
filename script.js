@@ -70,14 +70,18 @@ async function showTables(type) {
     await checkTableAvailability();
 }
 
-async function getBookedTables(date) {
-    if (!date) {
+async function getBookedTables(date, time) {
+    if (!date || !time) {
         return [];
     }
 
     try {
         var response = await fetch(
-            API_BASE_URL + "/bookings/availability/" + encodeURIComponent(date)
+            API_BASE_URL +
+            "/bookings/availability?date=" +
+            encodeURIComponent(date) +
+            "&time=" +
+            encodeURIComponent(time)
         );
 
         if (!response.ok) {
@@ -86,44 +90,65 @@ async function getBookedTables(date) {
 
         var data = await response.json();
 
-        return data.bookings || [];
+        if (!data.success) {
+            throw new Error(
+                data.message ||
+                "Unable to check table availability"
+            );
+        }
+
+        return data.bookedTables || [];
+
     } catch (error) {
         console.error("Availability check failed:", error);
-        alert("Unable to check table availability. Please make sure the backend server is running.");
+
+        alert(
+            "Unable to check table availability. Please make sure the backend server is running."
+        );
+
         return null;
     }
 }
 
-async function isTableBooked(table, date) {
-    var bookings = await getBookedTables(date);
+async function isTableBooked(table, date, time) {
+    var bookedTables = await getBookedTables(date, time);
 
-    if (bookings === null) {
+    if (bookedTables === null) {
         return true;
     }
 
-    return bookings.some(function(item) {
-        return item.tableNumber === table &&
-               item.date === date;
-    });
+    return bookedTables.includes(table);
 }
 
 async function selectTable(number, charge, element) {
     var dateElement = document.getElementById("bookingDate");
+    var timeElement = document.getElementById("bookingTime");
 
     if (!dateElement || !dateElement.value) {
         alert("Please select a date before selecting a table.");
         return;
     }
 
-    var booked = await isTableBooked(number, dateElement.value);
+    if (!timeElement || !timeElement.value) {
+        alert("Please select a time before selecting a table.");
+        return;
+    }
+
+    var booked = await isTableBooked(
+        number,
+        dateElement.value,
+        timeElement.value
+    );
 
     if (booked) {
-        alert("This table is already booked for the selected date.");
+        alert(
+            "This table is already booked for the selected date and time."
+        );
         return;
     }
 
     tableNumber = number;
-    tableCharge = Number(charge);
+    tableCharge = Number(charge) || 0;
 
     document.querySelectorAll(".table-card").forEach(function(card) {
         card.classList.remove("selected");
@@ -140,6 +165,7 @@ async function selectTable(number, charge, element) {
 
 async function checkTableAvailability() {
     var dateElement = document.getElementById("bookingDate");
+    var timeElement = document.getElementById("bookingTime");
 
     if (!dateElement || !dateElement.value) {
         document.querySelectorAll(".table-card").forEach(function(card) {
@@ -148,19 +174,29 @@ async function checkTableAvailability() {
             card.style.pointerEvents = "auto";
             card.style.cursor = "pointer";
         });
+
         return;
     }
 
     var date = dateElement.value;
-    var bookings = await getBookedTables(date);
+    var time = timeElement ? timeElement.value : "";
 
-    if (bookings === null) {
+    if (!time) {
+        document.querySelectorAll(".table-card").forEach(function(card) {
+            card.classList.remove("booked");
+            card.style.opacity = "1";
+            card.style.pointerEvents = "auto";
+            card.style.cursor = "pointer";
+        });
+
         return;
     }
 
-    var bookedTables = bookings.map(function(item) {
-        return item.tableNumber;
-    });
+    var bookedTables = await getBookedTables(date, time);
+
+    if (bookedTables === null) {
+        return;
+    }
 
     document.querySelectorAll(".table-card").forEach(function(card) {
         var strong = card.querySelector("strong");
@@ -207,11 +243,12 @@ async function saveDate() {
     }
 }
 
-function saveTime() {
+async function saveTime() {
     var time = document.getElementById("bookingTime");
 
     if (time && time.value) {
         localStorage.setItem("bookingTime", time.value);
+        await checkTableAvailability();
     }
 }
 
@@ -238,15 +275,31 @@ async function confirmBooking() {
         return;
     }
 
+    if (!time || !time.value) {
+        alert("Please select a time.");
+        return;
+    }
+
     if (!tableNumber) {
         alert("Please select a table.");
         return;
     }
 
-    var booked = await isTableBooked(tableNumber, date.value);
+    if (!guests || !guests.value) {
+        alert("Please select the number of guests.");
+        return;
+    }
+
+    var booked = await isTableBooked(
+        tableNumber,
+        date.value,
+        time.value
+    );
 
     if (booked) {
-        alert("This table is already booked for the selected date. Please choose another table.");
+        alert(
+            "This table is already booked for the selected date and time. Please choose another table."
+        );
 
         tableNumber = "";
         tableCharge = 0;
@@ -255,16 +308,6 @@ async function confirmBooking() {
         localStorage.setItem("tableCharge", "0");
 
         await checkTableAvailability();
-        return;
-    }
-
-    if (!time || !time.value) {
-        alert("Please select a time.");
-        return;
-    }
-
-    if (!guests || !guests.value) {
-        alert("Please select the number of guests.");
         return;
     }
 
@@ -303,8 +346,12 @@ function addFood(name, price, button) {
     });
 
     if (button && selectedItem) {
-        button.textContent = "Add (" + selectedItem.quantity + ")";
+        button.textContent =
+            "Add (" + selectedItem.quantity + ")";
     }
+
+    updateCart();
+    updateSummary();
 }
 
 function updateCart() {
@@ -316,8 +363,11 @@ function updateCart() {
     var total = 0;
 
     foodItems.forEach(function(item) {
-        count += Number(item.quantity);
-        total += Number(item.price) * Number(item.quantity);
+        count += Number(item.quantity) || 0;
+
+        total +=
+            (Number(item.price) || 0) *
+            (Number(item.quantity) || 0);
     });
 
     if (cartCount) {
@@ -329,7 +379,8 @@ function updateCart() {
     }
 
     if (miniCart) {
-        miniCart.style.display = count > 0 ? "flex" : "none";
+        miniCart.style.display =
+            count > 0 ? "flex" : "none";
     }
 }
 
@@ -337,7 +388,9 @@ function getFoodTotal() {
     var total = 0;
 
     foodItems.forEach(function(item) {
-        total += Number(item.price) * Number(item.quantity);
+        total +=
+            (Number(item.price) || 0) *
+            (Number(item.quantity) || 0);
     });
 
     return total;
@@ -349,6 +402,7 @@ function increaseFood(index) {
     }
 
     foodItems[index].quantity += 1;
+
     saveData();
     updateCart();
     updateSummary();
@@ -376,6 +430,7 @@ function removeFood(index) {
     }
 
     foodItems.splice(index, 1);
+
     saveData();
     updateCart();
     updateSummary();
@@ -390,10 +445,12 @@ function goToSummary() {
 }
 
 function updateFoodSummary() {
-    var container = document.getElementById("selectedFood");
+    var container =
+        document.getElementById("selectedFood");
 
     if (!container) {
-        container = document.getElementById("foodSummary");
+        container =
+            document.getElementById("foodSummary");
     }
 
     if (!container) {
@@ -401,25 +458,51 @@ function updateFoodSummary() {
     }
 
     if (foodItems.length === 0) {
-        container.innerHTML = "<p>No food items selected.</p>";
+        container.innerHTML =
+            "<p>No food items selected.</p>";
         return;
     }
 
     var html = "";
 
     foodItems.forEach(function(item, index) {
-        var itemTotal = Number(item.price) * Number(item.quantity);
+        var itemTotal =
+            (Number(item.price) || 0) *
+            (Number(item.quantity) || 0);
 
         html += "<div class='food-item'>";
         html += "<div>";
         html += "<strong>" + item.name + "</strong>";
-        html += "<small>₹" + item.price + " × " + item.quantity + "</small>";
+        html +=
+            "<small>₹" +
+            item.price +
+            " × " +
+            item.quantity +
+            "</small>";
         html += "</div>";
+
         html += "<div>";
-        html += "<button type='button' onclick='decreaseFood(" + index + ")'>−</button>";
-        html += "<span>" + item.quantity + "</span>";
-        html += "<button type='button' onclick='increaseFood(" + index + ")'>+</button>";
-        html += "<strong> ₹" + itemTotal + "</strong>";
+
+        html +=
+            "<button type='button' onclick='decreaseFood(" +
+            index +
+            ")'>−</button>";
+
+        html +=
+            "<span>" +
+            item.quantity +
+            "</span>";
+
+        html +=
+            "<button type='button' onclick='increaseFood(" +
+            index +
+            ")'>+</button>";
+
+        html +=
+            "<strong> ₹" +
+            itemTotal +
+            "</strong>";
+
         html += "</div>";
         html += "</div>";
     });
@@ -428,86 +511,183 @@ function updateFoodSummary() {
 }
 
 function updateSummary() {
-    var savedBookingType = localStorage.getItem("bookingType") || "";
-    var savedTable = localStorage.getItem("tableNumber") || "";
-    var savedTableCharge = Number(localStorage.getItem("tableCharge")) || 0;
-    var savedDate = localStorage.getItem("bookingDate") || "";
-    var savedTime = localStorage.getItem("bookingTime") || "";
-    var savedGuests = localStorage.getItem("guests") || "";
+    var savedBookingType =
+        localStorage.getItem("bookingType") || "";
 
-    foodItems = JSON.parse(localStorage.getItem("foodItems") || "[]");
+    var savedTable =
+        localStorage.getItem("tableNumber") || "";
+
+    var savedTableCharge =
+        Number(
+            localStorage.getItem("tableCharge")
+        ) || 0;
+
+    var savedDate =
+        localStorage.getItem("bookingDate") || "";
+
+    var savedTime =
+        localStorage.getItem("bookingTime") || "";
+
+    var savedGuests =
+        localStorage.getItem("guests") || "";
+
+    try {
+        foodItems =
+            JSON.parse(
+                localStorage.getItem("foodItems") ||
+                "[]"
+            );
+
+        if (!Array.isArray(foodItems)) {
+            foodItems = [];
+        }
+    } catch (error) {
+        foodItems = [];
+    }
 
     var foodTotal = getFoodTotal();
-    var grandTotal = savedTableCharge + foodTotal;
 
-    var bookingTypeElement = document.getElementById("summaryBookingType");
-    var tableElement = document.getElementById("summaryTable");
-    var tableChargeElement = document.getElementById("summaryTableCharge");
-    var dateElement = document.getElementById("summaryDate");
-    var timeElement = document.getElementById("summaryTime");
-    var guestsElement = document.getElementById("summaryGuests");
-    var foodTotalElement = document.getElementById("summaryFoodTotal");
-    var grandTotalElement = document.getElementById("summaryGrandTotal");
+    var grandTotal =
+        savedTableCharge + foodTotal;
+
+    var bookingTypeElement =
+        document.getElementById(
+            "summaryBookingType"
+        );
+
+    var tableElement =
+        document.getElementById(
+            "summaryTable"
+        );
+
+    var tableChargeElement =
+        document.getElementById(
+            "summaryTableCharge"
+        );
+
+    var dateElement =
+        document.getElementById(
+            "summaryDate"
+        );
+
+    var timeElement =
+        document.getElementById(
+            "summaryTime"
+        );
+
+    var guestsElement =
+        document.getElementById(
+            "summaryGuests"
+        );
+
+    var foodTotalElement =
+        document.getElementById(
+            "summaryFoodTotal"
+        );
+
+    var grandTotalElement =
+        document.getElementById(
+            "summaryGrandTotal"
+        );
 
     if (bookingTypeElement) {
-        bookingTypeElement.textContent = savedBookingType || "Not selected";
+        bookingTypeElement.textContent =
+            savedBookingType ||
+            "Not selected";
     }
 
     if (tableElement) {
-        tableElement.textContent = savedTable || "Not selected";
+        tableElement.textContent =
+            savedTable ||
+            "Not selected";
     }
 
     if (tableChargeElement) {
-        tableChargeElement.textContent = "₹" + savedTableCharge;
+        tableChargeElement.textContent =
+            "₹" + savedTableCharge;
     }
 
     if (dateElement) {
-        dateElement.textContent = savedDate || "Not selected";
+        dateElement.textContent =
+            savedDate ||
+            "Not selected";
     }
 
     if (timeElement) {
-        timeElement.textContent = savedTime || "Not selected";
+        timeElement.textContent =
+            savedTime ||
+            "Not selected";
     }
 
     if (guestsElement) {
-        guestsElement.textContent = savedGuests ? savedGuests + " Guest(s)" : "Not selected";
+        guestsElement.textContent =
+            savedGuests
+                ? savedGuests + " Guest(s)"
+                : "Not selected";
     }
 
     if (foodTotalElement) {
-        foodTotalElement.textContent = "₹" + foodTotal;
+        foodTotalElement.textContent =
+            "₹" + foodTotal;
     }
 
     if (grandTotalElement) {
-        grandTotalElement.textContent = "₹" + grandTotal;
+        grandTotalElement.textContent =
+            "₹" + grandTotal;
     }
 
     updateFoodSummary();
+    updateCart();
 }
 
 function searchFood() {
-    var input = document.getElementById("foodSearch");
+    var input =
+        document.getElementById(
+            "foodSearch"
+        );
 
     if (!input) {
         return;
     }
 
-    var search = input.value.toLowerCase().trim();
-    var cards = document.querySelectorAll(".food-card");
+    var search =
+        input.value
+            .toLowerCase()
+            .trim();
+
+    var cards =
+        document.querySelectorAll(
+            ".food-card"
+        );
 
     cards.forEach(function(card) {
-        var text = card.textContent.toLowerCase();
+        var text =
+            card.textContent
+                .toLowerCase();
 
-        card.style.display = text.includes(search) ? "" : "none";
+        card.style.display =
+            text.includes(search)
+                ? ""
+                : "none";
     });
 }
 
 function filterMenu(category) {
-    var cards = document.querySelectorAll(".food-card");
+    var cards =
+        document.querySelectorAll(
+            ".food-card"
+        );
 
     cards.forEach(function(card) {
-        var cardCategory = card.getAttribute("data-category");
+        var cardCategory =
+            card.getAttribute(
+                "data-category"
+            );
 
-        if (category === "all" || cardCategory === category) {
+        if (
+            category === "all" ||
+            cardCategory === category
+        ) {
             card.style.display = "";
         } else {
             card.style.display = "none";
@@ -520,13 +700,33 @@ function selectCategory(category) {
 }
 
 function getGrandTotal() {
-    var savedTableCharge = Number(localStorage.getItem("tableCharge")) || 0;
-    var savedFoodItems = JSON.parse(localStorage.getItem("foodItems") || "[]");
+    var savedTableCharge =
+        Number(
+            localStorage.getItem("tableCharge")
+        ) || 0;
+
+    var savedFoodItems = [];
+
+    try {
+        savedFoodItems =
+            JSON.parse(
+                localStorage.getItem("foodItems") ||
+                "[]"
+            );
+
+        if (!Array.isArray(savedFoodItems)) {
+            savedFoodItems = [];
+        }
+    } catch (error) {
+        savedFoodItems = [];
+    }
 
     var foodTotal = 0;
 
     savedFoodItems.forEach(function(item) {
-        foodTotal += Number(item.price) * Number(item.quantity);
+        foodTotal +=
+            (Number(item.price) || 0) *
+            (Number(item.quantity) || 0);
     });
 
     return savedTableCharge + foodTotal;
@@ -534,134 +734,262 @@ function getGrandTotal() {
 
 async function makePayment() {
     var total = getGrandTotal();
-    var selectedPayment = document.querySelector('input[name="payment"]:checked');
-
-    if (selectedPayment && selectedPayment.value === "Card") {
-        alert("Card payment can be added later.");
-        return;
-    }
 
     if (total <= 0) {
-        alert("Please select a table or food item before payment.");
+        alert(
+            "Please select a table or food item before payment."
+        );
         return;
     }
 
-    var bookingType = localStorage.getItem("bookingType") || "";
-    var tableNumber = localStorage.getItem("tableNumber") || "";
-    var date = localStorage.getItem("bookingDate") || "";
-    var time = localStorage.getItem("bookingTime") || "";
-    var guests = localStorage.getItem("guests") || "";
-    var tableCharge = Number(localStorage.getItem("tableCharge")) || 0;
-    var foodItems = JSON.parse(localStorage.getItem("foodItems") || "[]");
+    var bookingType =
+        localStorage.getItem("bookingType") ||
+        "";
 
-    if (!bookingType || !tableNumber || !date || !time || !guests) {
-        alert("Please complete your booking details before payment.");
+    var tableNumber =
+        localStorage.getItem("tableNumber") ||
+        "";
+
+    var date =
+        localStorage.getItem("bookingDate") ||
+        "";
+
+    var time =
+        localStorage.getItem("bookingTime") ||
+        "";
+
+    var guests =
+        localStorage.getItem("guests") ||
+        "";
+
+    var tableCharge =
+        Number(
+            localStorage.getItem("tableCharge")
+        ) || 0;
+
+    var savedFoodItems = [];
+
+    try {
+        savedFoodItems =
+            JSON.parse(
+                localStorage.getItem("foodItems") ||
+                "[]"
+            );
+
+        if (!Array.isArray(savedFoodItems)) {
+            savedFoodItems = [];
+        }
+    } catch (error) {
+        savedFoodItems = [];
+    }
+
+    if (
+        !bookingType ||
+        !tableNumber ||
+        !date ||
+        !time ||
+        !guests
+    ) {
+        alert(
+            "Please complete your booking details before payment."
+        );
         return;
     }
 
     try {
+        var availability =
+            await getBookedTables(
+                date,
+                time
+            );
+
+        if (availability === null) {
+            return;
+        }
+
+        if (
+            availability.includes(
+                tableNumber
+            )
+        ) {
+            alert(
+                "This table is already booked for the selected date and time."
+            );
+            return;
+        }
+
         var foodTotal = 0;
 
-        foodItems.forEach(function(item) {
-            foodTotal += Number(item.price) * Number(item.quantity);
+        savedFoodItems.forEach(function(item) {
+            foodTotal +=
+                (Number(item.price) || 0) *
+                (Number(item.quantity) || 0);
         });
 
-        var response = await fetch(
-            "http://localhost:5000/api/payment/create-order",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    amount: total,
-                    bookingType: bookingType,
-                    tableNumber: tableNumber,
-                    date: date,
-                    time: time,
-                    guests: Number(guests),
-                    foodItems: foodItems,
-                    tableCharge: tableCharge,
-                    foodTotal: foodTotal
-                })
-            }
-        );
+        var response =
+            await fetch(
+                "http://localhost:5000/api/payment/create-order",
+                {
+                    method: "POST",
 
-        var text = await response.text();
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        amount: total,
+                        bookingType: bookingType,
+                        tableNumber: tableNumber,
+                        date: date,
+                        time: time,
+                        guests: Number(guests),
+                        foodItems: savedFoodItems,
+                        tableCharge: tableCharge,
+                        foodTotal: foodTotal
+                    })
+                }
+            );
+
+        var text =
+            await response.text();
 
         if (!response.ok) {
-            throw new Error(text || "Payment order creation failed");
+            throw new Error(
+                text ||
+                "Payment order creation failed"
+            );
         }
 
         var data;
 
         try {
-            data = JSON.parse(text);
+            data =
+                JSON.parse(text);
         } catch (error) {
             throw new Error(
-                "Backend returned HTML instead of JSON. Check that server.js is running on port 5000."
+                "Backend returned invalid JSON. Check that server.js is running on port 5000."
             );
         }
 
         if (!data.success) {
-            throw new Error(data.message || "Unable to create payment order.");
+            throw new Error(
+                data.message ||
+                "Unable to create payment order."
+            );
         }
 
         var options = {
-            key: data.keyId,
-            amount: data.order.amount,
-            currency: data.order.currency,
-            name: "SmartCanteen",
-            description: "Table Booking and Food Order",
-            order_id: data.order.id,
+            key:
+                data.keyId ||
+                data.key,
 
-            handler: async function(payment) {
-                try {
-                    var verifyResponse = await fetch(
-                        "http://localhost:5000/api/payment/verify",
-                        {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify({
-                                razorpay_order_id: payment.razorpay_order_id,
-                                razorpay_payment_id: payment.razorpay_payment_id,
-                                razorpay_signature: payment.razorpay_signature
-                            })
-                        }
-                    );
+            amount:
+                data.order.amount,
 
-                    var verifyText = await verifyResponse.text();
-                    var verifyData;
+            currency:
+                data.order.currency ||
+                "INR",
 
+            name:
+                "Smart Restaurant",
+
+            description:
+                "Table Booking and Food Order",
+
+            order_id:
+                data.order.id,
+
+            handler:
+                async function(payment) {
                     try {
-                        verifyData = JSON.parse(verifyText);
-                    } catch (error) {
-                        throw new Error("Payment verification returned invalid response.");
-                    }
+                        var verifyResponse =
+                            await fetch(
+                                "http://localhost:5000/api/payment/verify",
+                                {
+                                    method: "POST",
 
-                    if (!verifyData.success) {
-                        throw new Error(
-                            verifyData.message || "Payment verification failed."
+                                    headers: {
+                                        "Content-Type":
+                                            "application/json"
+                                    },
+
+                                    body:
+                                        JSON.stringify({
+                                            razorpay_order_id:
+                                                payment.razorpay_order_id,
+
+                                            razorpay_payment_id:
+                                                payment.razorpay_payment_id,
+
+                                            razorpay_signature:
+                                                payment.razorpay_signature
+                                        })
+                                }
+                            );
+
+                        var verifyText =
+                            await verifyResponse.text();
+
+                        var verifyData;
+
+                        try {
+                            verifyData =
+                                JSON.parse(
+                                    verifyText
+                                );
+                        } catch (error) {
+                            throw new Error(
+                                "Payment verification returned an invalid response."
+                            );
+                        }
+
+                        if (
+                            !verifyResponse.ok ||
+                            !verifyData.success
+                        ) {
+                            throw new Error(
+                                verifyData.message ||
+                                "Payment verification failed."
+                            );
+                        }
+
+                        localStorage.setItem(
+                            "paymentStatus",
+                            "Paid"
+                        );
+
+                        localStorage.setItem(
+                            "paymentId",
+                            payment.razorpay_payment_id
+                        );
+
+                        localStorage.removeItem(
+                            "bookedTables"
+                        );
+
+                        window.location.href =
+                            "payment-success.html";
+
+                    } catch (error) {
+                        alert(
+                            "Payment verification failed: " +
+                            error.message
                         );
                     }
+                },
 
-                    localStorage.setItem("paymentStatus", "Paid");
-                    localStorage.setItem(
-                        "paymentId",
-                        payment.razorpay_payment_id
-                    );
+            modal: {
+                ondismiss:
+                    function() {
+                        localStorage.removeItem(
+                            "paymentStatus"
+                        );
 
-                    window.location.href = "payment-success.html";
-
-                } catch (error) {
-                    alert("Payment verification failed: " + error.message);
-                }
-            },
-
-            prefill: {
-                name: "SmartCanteen Customer"
+                        localStorage.removeItem(
+                            "paymentId"
+                        );
+                    }
             },
 
             theme: {
@@ -669,78 +997,51 @@ async function makePayment() {
             }
         };
 
-        var razorpay = new Razorpay(options);
+        var razorpay =
+            new Razorpay(options);
 
-        razorpay.on("payment.failed", function(response) {
-            alert(
-                "Payment failed: " +
-                (response.error.description || "Please try again.")
-            );
-        });
+        razorpay.on(
+            "payment.failed",
+            function(response) {
+                localStorage.removeItem(
+                    "paymentStatus"
+                );
+
+                localStorage.removeItem(
+                    "paymentId"
+                );
+
+                alert(
+                    "Payment failed: " +
+                    (
+                        response.error.description ||
+                        "Please try again."
+                    )
+                );
+            }
+        );
 
         razorpay.open();
 
     } catch (error) {
-        alert("Payment error: " + error.message);
+        alert(
+            "Payment error: " +
+            error.message
+        );
     }
 }
 
 function markBookingAsPaid() {
-    var date = localStorage.getItem("bookingDate") || "";
-    var table = localStorage.getItem("tableNumber") || "";
-
-    if (!date || !table) {
-        return;
-    }
-
-    var bookedTables = JSON.parse(
-        localStorage.getItem("bookedTables") || "[]"
-    );
-
-    var existing = bookedTables.find(function(item) {
-        return item.table === table && item.date === date;
-    });
-
-    if (existing) {
-        existing.status = "Paid";
-        existing.paymentAmount =
-            Number(localStorage.getItem("paymentAmount")) || 0;
-    } else {
-        bookedTables.push({
-            table: table,
-            date: date,
-            status: "Paid",
-            paymentAmount:
-                Number(localStorage.getItem("paymentAmount")) || 0,
-            bookingType:
-                localStorage.getItem("bookingType") || "",
-            time:
-                localStorage.getItem("bookingTime") || "",
-            guests:
-                localStorage.getItem("guests") || ""
-        });
-    }
-
-    localStorage.setItem(
-        "bookedTables",
-        JSON.stringify(bookedTables)
-    );
+    return;
 }
 
 function showLogin() {
-    alert("Login feature will be available soon.");
+    window.location.href =
+        "admin-login.html";
 }
 
 function openPayment() {
-    var total = getGrandTotal();
-
-    if (total <= 0) {
-        alert("Please select a table or food item before payment.");
-        return;
-    }
-
-    localStorage.setItem("paymentAmount", total);
-    window.location.href = "qr.html";
+    makePayment();
 }
 
 function clearBooking() {
@@ -751,19 +1052,34 @@ function clearBooking() {
     localStorage.removeItem("bookingTime");
     localStorage.removeItem("guests");
     localStorage.removeItem("foodItems");
+    localStorage.removeItem("paymentAmount");
+    localStorage.removeItem("paymentStatus");
+    localStorage.removeItem("paymentId");
 
     bookingType = "";
     tableNumber = "";
     tableCharge = 0;
     foodItems = [];
 
-    window.location.href = "reservation.html";
+    window.location.href =
+        "reservation.html";
 }
 
 function resetReservationFields() {
-    var date = document.getElementById("bookingDate");
-    var time = document.getElementById("bookingTime");
-    var guests = document.getElementById("guests");
+    var date =
+        document.getElementById(
+            "bookingDate"
+        );
+
+    var time =
+        document.getElementById(
+            "bookingTime"
+        );
+
+    var guests =
+        document.getElementById(
+            "guests"
+        );
 
     if (date) {
         date.value = "";
@@ -778,102 +1094,230 @@ function resetReservationFields() {
         guests.value = "";
     }
 
-    localStorage.removeItem("bookingDate");
-    localStorage.removeItem("bookingTime");
-    localStorage.removeItem("guests");
+    localStorage.removeItem(
+        "bookingDate"
+    );
+
+    localStorage.removeItem(
+        "bookingTime"
+    );
+
+    localStorage.removeItem(
+        "guests"
+    );
 }
 
 async function loadSavedBooking() {
-    bookingType = localStorage.getItem("bookingType") || "";
-    tableNumber = localStorage.getItem("tableNumber") || "";
-    tableCharge = Number(localStorage.getItem("tableCharge")) || 0;
-    foodItems = JSON.parse(localStorage.getItem("foodItems") || "[]");
+    bookingType =
+        localStorage.getItem(
+            "bookingType"
+        ) || "";
+
+    tableNumber =
+        localStorage.getItem(
+            "tableNumber"
+        ) || "";
+
+    tableCharge =
+        Number(
+            localStorage.getItem(
+                "tableCharge"
+            )
+        ) || 0;
+
+    try {
+        foodItems =
+            JSON.parse(
+                localStorage.getItem(
+                    "foodItems"
+                ) || "[]"
+            );
+
+        if (!Array.isArray(foodItems)) {
+            foodItems = [];
+        }
+    } catch (error) {
+        foodItems = [];
+    }
 
     if (bookingType) {
-        await showTables(bookingType);
+        await showTables(
+            bookingType
+        );
 
-        var normalCard = document.getElementById("normalCard");
-        var premiumCard = document.getElementById("premiumCard");
+        var normalCard =
+            document.getElementById(
+                "normalCard"
+            );
+
+        var premiumCard =
+            document.getElementById(
+                "premiumCard"
+            );
 
         if (normalCard) {
-            normalCard.classList.remove("active");
+            normalCard.classList.remove(
+                "active"
+            );
         }
 
         if (premiumCard) {
-            premiumCard.classList.remove("active");
+            premiumCard.classList.remove(
+                "active"
+            );
         }
 
-        if (bookingType === "Normal" && normalCard) {
-            normalCard.classList.add("active");
+        if (
+            bookingType === "Normal" &&
+            normalCard
+        ) {
+            normalCard.classList.add(
+                "active"
+            );
         }
 
-        if (bookingType === "Premium" && premiumCard) {
-            premiumCard.classList.add("active");
+        if (
+            bookingType === "Premium" &&
+            premiumCard
+        ) {
+            premiumCard.classList.add(
+                "active"
+            );
         }
+
     } else {
-        document.querySelectorAll(".normal-table").forEach(function(table) {
-            table.style.display = "none";
-        });
+        document
+            .querySelectorAll(
+                ".normal-table"
+            )
+            .forEach(function(table) {
+                table.style.display =
+                    "none";
+            });
 
-        document.querySelectorAll(".premium-table").forEach(function(table) {
-            table.style.display = "none";
-        });
+        document
+            .querySelectorAll(
+                ".premium-table"
+            )
+            .forEach(function(table) {
+                table.style.display =
+                    "none";
+            });
     }
 
-    document.querySelectorAll(".table-card").forEach(function(card) {
-        card.classList.remove("selected");
-    });
+    document
+        .querySelectorAll(
+            ".table-card"
+        )
+        .forEach(function(card) {
+            card.classList.remove(
+                "selected"
+            );
+        });
 
     if (tableNumber) {
-        document.querySelectorAll(".table-card").forEach(function(card) {
-            var strong = card.querySelector("strong");
+        document
+            .querySelectorAll(
+                ".table-card"
+            )
+            .forEach(function(card) {
+                var strong =
+                    card.querySelector(
+                        "strong"
+                    );
 
-            if (strong && strong.textContent.trim() === tableNumber) {
-                card.classList.add("selected");
-            }
-        });
+                if (
+                    strong &&
+                    strong.textContent.trim() ===
+                    tableNumber
+                ) {
+                    card.classList.add(
+                        "selected"
+                    );
+                }
+            });
     }
 
     await checkTableAvailability();
+
     updateCart();
     updateSummary();
 }
 
-document.addEventListener("DOMContentLoaded", async function() {
+document.addEventListener(
+    "DOMContentLoaded",
+    async function() {
 
-    var isMenuPage = document.getElementById("miniCart") ||
-                     document.getElementById("foodSearch");
+        var isMenuPage =
+            document.getElementById(
+                "miniCart"
+            ) ||
+            document.getElementById(
+                "foodSearch"
+            );
 
-    if (isMenuPage) {
-        foodItems = [];
-        localStorage.setItem("foodItems", JSON.stringify([]));
+        if (isMenuPage) {
+            foodItems = [];
+
+            localStorage.setItem(
+                "foodItems",
+                JSON.stringify([])
+            );
+        }
+
+        await loadSavedBooking();
+
+        var isReservationPage =
+            document.getElementById(
+                "bookingDate"
+            ) ||
+            document.getElementById(
+                "bookingTime"
+            ) ||
+            document.getElementById(
+                "guests"
+            );
+
+        if (isReservationPage) {
+            resetReservationFields();
+        }
+
+        var date =
+            document.getElementById(
+                "bookingDate"
+            );
+
+        var time =
+            document.getElementById(
+                "bookingTime"
+            );
+
+        var guests =
+            document.getElementById(
+                "guests"
+            );
+
+        if (date) {
+            date.addEventListener(
+                "change",
+                saveDate
+            );
+        }
+
+        if (time) {
+            time.addEventListener(
+                "change",
+                saveTime
+            );
+        }
+
+        if (guests) {
+            guests.addEventListener(
+                "change",
+                saveGuests
+            );
+        }
+
+        updateCart();
     }
-
-    await loadSavedBooking();
-
-    var isReservationPage = document.getElementById("bookingDate") ||
-                            document.getElementById("bookingTime") ||
-                            document.getElementById("guests");
-
-    if (isReservationPage) {
-        resetReservationFields();
-    }
-
-    var date = document.getElementById("bookingDate");
-    var time = document.getElementById("bookingTime");
-    var guests = document.getElementById("guests");
-
-    if (date) {
-        date.addEventListener("change", saveDate);
-    }
-
-    if (time) {
-        time.addEventListener("change", saveTime);
-    }
-
-    if (guests) {
-        guests.addEventListener("change", saveGuests);
-    }
-
-    updateCart();
-});
+);

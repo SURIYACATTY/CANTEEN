@@ -1,3 +1,4 @@
+
 const express = require("express");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
@@ -33,7 +34,13 @@ router.post("/create-order", async (req, res) => {
             });
         }
 
-        if (!bookingType || !tableNumber || !date || !time || !guests) {
+        if (
+            !bookingType ||
+            !tableNumber ||
+            !date ||
+            !time ||
+            !guests
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Incomplete booking details"
@@ -43,13 +50,14 @@ router.post("/create-order", async (req, res) => {
         const existingPaidBooking = await Booking.findOne({
             tableNumber: tableNumber,
             date: date,
+            time: time,
             paymentStatus: "Paid"
         });
 
         if (existingPaidBooking) {
             return res.status(409).json({
                 success: false,
-                message: "This table is already booked for the selected date."
+                message: "This table is already booked for the selected date and time."
             });
         }
 
@@ -58,33 +66,20 @@ router.post("/create-order", async (req, res) => {
             currency: "INR",
             receipt: "SC" + Date.now(),
             notes: {
-                tableNumber: tableNumber,
-                date: date,
-                bookingType: bookingType
+                bookingType: String(bookingType),
+                tableNumber: String(tableNumber),
+                date: String(date),
+                time: String(time),
+                guests: String(guests),
+                tableCharge: String(Number(tableCharge) || 0),
+                foodTotal: String(Number(foodTotal) || 0),
+                foodItems: JSON.stringify(foodItems || [])
             }
         });
-
-        const booking = new Booking({
-            bookingType: bookingType,
-            tableNumber: tableNumber,
-            date: date,
-            time: time,
-            guests: Number(guests),
-            foodItems: foodItems || [],
-            tableCharge: Number(tableCharge) || 0,
-            foodTotal: Number(foodTotal) || 0,
-            totalAmount: total,
-            razorpayOrderId: order.id,
-            paymentStatus: "Pending",
-            status: "Pending"
-        });
-
-        await booking.save();
 
         res.status(201).json({
             success: true,
             order: order,
-            bookingId: booking._id,
             keyId: process.env.RAZORPAY_KEY_ID
         });
 
@@ -125,9 +120,14 @@ router.post("/verify", async (req, res) => {
         }
 
         const generatedSignature = crypto
-            .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+            .createHmac(
+                "sha256",
+                process.env.RAZORPAY_KEY_SECRET
+            )
             .update(
-                razorpay_order_id + "|" + razorpay_payment_id
+                razorpay_order_id +
+                "|" +
+                razorpay_payment_id
             )
             .digest("hex");
 
@@ -138,26 +138,89 @@ router.post("/verify", async (req, res) => {
             });
         }
 
-        const booking = await Booking.findOne({
-            razorpayOrderId: razorpay_order_id
-        });
+        const order = await razorpay.orders.fetch(
+            razorpay_order_id
+        );
 
-        if (!booking) {
+        if (!order) {
             return res.status(404).json({
                 success: false,
-                message: "Booking not found"
+                message: "Razorpay order not found"
             });
         }
 
-        booking.paymentStatus = "Paid";
-        booking.paymentId = razorpay_payment_id;
-        booking.status = "Confirmed";
+        const notes = order.notes || {};
+
+        var bookingType = notes.bookingType || "";
+        var tableNumber = notes.tableNumber || "";
+        var date = notes.date || "";
+        var time = notes.time || "";
+        var guests = Number(notes.guests) || 0;
+        var tableCharge = Number(notes.tableCharge) || 0;
+        var foodTotal = Number(notes.foodTotal) || 0;
+
+        var foodItems = [];
+
+        try {
+            foodItems = JSON.parse(
+                notes.foodItems || "[]"
+            );
+
+            if (!Array.isArray(foodItems)) {
+                foodItems = [];
+            }
+        } catch (error) {
+            foodItems = [];
+        }
+
+        if (
+            !bookingType ||
+            !tableNumber ||
+            !date ||
+            !time ||
+            !guests
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Booking details missing from payment order"
+            });
+        }
+
+        const existingPaidBooking = await Booking.findOne({
+            tableNumber: tableNumber,
+            date: date,
+            time: time,
+            paymentStatus: "Paid"
+        });
+
+        if (existingPaidBooking) {
+            return res.status(409).json({
+                success: false,
+                message: "This table is already booked for the selected date and time."
+            });
+        }
+
+        const booking = new Booking({
+            bookingType: bookingType,
+            tableNumber: tableNumber,
+            date: date,
+            time: time,
+            guests: guests,
+            foodItems: foodItems,
+            tableCharge: tableCharge,
+            foodTotal: foodTotal,
+            totalAmount: Number(order.amount) / 100,
+            razorpayOrderId: razorpay_order_id,
+            paymentStatus: "Paid",
+            paymentId: razorpay_payment_id,
+            status: "Confirmed"
+        });
 
         await booking.save();
 
         res.json({
             success: true,
-            message: "Payment verified successfully",
+            message: "Payment verified and booking confirmed successfully",
             bookingId: booking._id
         });
 
@@ -179,3 +242,4 @@ router.post("/verify", async (req, res) => {
 });
 
 module.exports = router;
+

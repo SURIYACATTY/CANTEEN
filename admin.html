@@ -1,0 +1,820 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCanteen - Admin Dashboard</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f5f7;
+            color: #222;
+        }
+
+        .admin-header {
+            background: #1f1f1f;
+            color: white;
+            padding: 20px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-logo {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .admin-logo span {
+            color: #d4a44c;
+        }
+
+        .back-btn {
+            text-decoration: none;
+            color: white;
+            background: #b7893c;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .dashboard {
+            padding: 35px 5%;
+        }
+
+        .dashboard-title {
+            margin-bottom: 25px;
+        }
+
+        .dashboard-title h1 {
+            font-size: 30px;
+            margin-bottom: 8px;
+        }
+
+        .dashboard-title p {
+            color: #777;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 5px 18px rgba(0,0,0,0.07);
+        }
+
+        .stat-card h3 {
+            color: #777;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .stat-card strong {
+            font-size: 30px;
+        }
+
+        .booking-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 18px rgba(0,0,0,0.07);
+        }
+
+        .booking-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .booking-header h2 {
+            font-size: 22px;
+        }
+
+        .refresh-btn {
+            border: none;
+            background: #1f1f1f;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .refresh-btn:hover {
+            background: #333;
+        }
+
+        .date-group {
+            background: #fafafa;
+            border: 1px solid #e3e3e3;
+            border-radius: 14px;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+
+        .date-header {
+            background: #1f1f1f;
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .date-header:hover {
+            background: #2a2a2a;
+        }
+
+        .date-header h3 {
+            font-size: 18px;
+        }
+
+        .date-header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .date-count {
+            background: #b7893c;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .date-arrow {
+            font-size: 18px;
+            transition: transform 0.2s ease;
+        }
+
+        .date-group.closed .date-arrow {
+            transform: rotate(-90deg);
+        }
+
+        .date-content {
+            display: block;
+        }
+
+        .date-content.closed {
+            display: none;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1000px;
+        }
+
+        th {
+            background: #f1f1f1;
+            padding: 13px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        td {
+            padding: 14px 13px;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+            vertical-align: top;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.confirmed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.rejected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .payment-paid {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .payment-pending {
+            color: #b45309;
+            font-weight: bold;
+        }
+
+        .food-list {
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .time-cell {
+            font-weight: bold;
+            color: #8b5e20;
+            white-space: nowrap;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .accept-btn,
+        .reject-btn {
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .accept-btn {
+            background: #198754;
+        }
+
+        .accept-btn:hover {
+            background: #157347;
+        }
+
+        .reject-btn {
+            background: #dc3545;
+        }
+
+        .reject-btn:hover {
+            background: #bb2d3b;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 40px;
+            color: #777;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #777;
+        }
+
+        .error-message {
+            text-align: center;
+            padding: 40px;
+            color: #b42318;
+            background: #fff1f0;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 900px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .admin-header {
+                padding: 15px 4%;
+            }
+
+            .admin-logo {
+                font-size: 19px;
+            }
+
+            .dashboard {
+                padding: 25px 4%;
+            }
+
+            .dashboard-title h1 {
+                font-size: 25px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+            }
+
+            .stat-card {
+                padding: 16px;
+            }
+
+            .stat-card strong {
+                font-size: 24px;
+            }
+
+            .booking-section {
+                padding: 15px;
+            }
+
+            .booking-header {
+                gap: 10px;
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .date-header {
+                padding: 14px;
+            }
+
+            .date-header h3 {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="admin-header">
+    <div class="admin-logo">
+        🍽 <span>Smart</span>Canteen Admin
+    </div>
+
+    <a href="index.html" class="back-btn">
+        Back to Website
+    </a>
+</header>
+
+<main class="dashboard">
+
+    <div class="dashboard-title">
+        <h1>Admin Dashboard</h1>
+        <p>Manage table reservations and customer orders.</p>
+    </div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <h3>Total Bookings</h3>
+            <strong id="totalBookings">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <h3>Pending</h3>
+            <strong id="pendingBookings">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <h3>Confirmed</h3>
+            <strong id="confirmedBookings">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <h3>Rejected</h3>
+            <strong id="rejectedBookings">0</strong>
+        </div>
+
+    </div>
+
+    <section class="booking-section">
+
+        <div class="booking-header">
+            <h2>Customer Bookings</h2>
+
+            <button class="refresh-btn" onclick="loadBookings()">
+                Refresh
+            </button>
+        </div>
+
+        <div id="loadingMessage" class="loading">
+            Loading bookings...
+        </div>
+
+        <div id="bookingGroups"></div>
+
+        <div id="emptyMessage" class="empty-message" style="display:none;">
+            No bookings found.
+        </div>
+
+    </section>
+
+</main>
+
+<script>
+    var API_URL = "http://localhost:5000/api/bookings";
+
+    var ADMIN_TOKEN = sessionStorage.getItem("adminToken");
+
+    if (!ADMIN_TOKEN) {
+        window.location.href = "admin-login.html";
+    }
+
+    var AUTH_HEADERS = {
+        "Authorization": "Bearer " + ADMIN_TOKEN
+    };
+
+    function formatDate(dateString) {
+        if (!dateString) {
+            return "Date Not Available";
+        }
+
+        var date = new Date(dateString + "T00:00:00");
+
+        if (isNaN(date.getTime())) {
+            return dateString;
+        }
+
+        return date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+        });
+    }
+
+    function formatTime(timeString) {
+        if (!timeString) {
+            return "-";
+        }
+
+        var parts = timeString.split(":");
+
+        if (parts.length < 2) {
+            return timeString;
+        }
+
+        var hour = Number(parts[0]);
+        var minute = parts[1];
+
+        var suffix = hour >= 12 ? "PM" : "AM";
+
+        hour = hour % 12;
+
+        if (hour === 0) {
+            hour = 12;
+        }
+
+        return hour + ":" + minute + " " + suffix;
+    }
+
+    function getDateKey(booking) {
+        return booking.date || "unknown-date";
+    }
+
+    function groupBookingsByDate(bookings) {
+        var groups = {};
+
+        bookings.forEach(function(booking) {
+            var dateKey = getDateKey(booking);
+
+            if (!groups[dateKey]) {
+                groups[dateKey] = [];
+            }
+
+            groups[dateKey].push(booking);
+        });
+
+        return groups;
+    }
+
+    function sortBookings(bookings) {
+        bookings.sort(function(a, b) {
+            var dateA = a.date || "";
+            var dateB = b.date || "";
+
+            if (dateA !== dateB) {
+                return dateA.localeCompare(dateB);
+            }
+
+            var timeA = a.time || "";
+            var timeB = b.time || "";
+
+            return timeA.localeCompare(timeB);
+        });
+    }
+
+    function createBookingRow(booking) {
+        var row = document.createElement("tr");
+
+        var foodHTML = "No food";
+
+        if (booking.foodItems && booking.foodItems.length > 0) {
+            foodHTML = booking.foodItems.map(function(item) {
+                return (item.name || "Food") + " x " + (item.quantity || 1);
+            }).join("<br>");
+        }
+
+        var paymentClass =
+            booking.paymentStatus === "Paid"
+                ? "payment-paid"
+                : "payment-pending";
+
+        var statusClass =
+            booking.status === "Confirmed"
+                ? "confirmed"
+                : booking.status === "Rejected"
+                ? "rejected"
+                : "pending";
+
+        var actionHTML = "";
+
+        if (booking.status === "Pending") {
+            actionHTML = `
+                <div class="action-buttons">
+                    <button class="accept-btn"
+                        onclick="updateStatus('${booking._id}', 'Confirmed')">
+                        Accept
+                    </button>
+
+                    <button class="reject-btn"
+                        onclick="updateStatus('${booking._id}', 'Rejected')">
+                        Reject
+                    </button>
+                </div>
+            `;
+        } else {
+            actionHTML = `
+                <span class="status ${statusClass}">
+                    ${booking.status}
+                </span>
+            `;
+        }
+
+        row.innerHTML = `
+            <td>${String(booking._id).slice(-8)}</td>
+
+            <td>
+                ${booking.bookingType || "-"}
+            </td>
+
+            <td>
+                <strong>${booking.tableNumber || "-"}</strong>
+            </td>
+
+            <td class="time-cell">
+                ${formatTime(booking.time)}
+            </td>
+
+            <td>
+                ${booking.guests || "-"}
+            </td>
+
+            <td class="food-list">
+                ${foodHTML}
+            </td>
+
+            <td>
+                ₹${Number(booking.totalAmount || 0).toFixed(2)}
+            </td>
+
+            <td class="${paymentClass}">
+                ${booking.paymentStatus || "Pending"}
+            </td>
+
+            <td>
+                <span class="status ${statusClass}">
+                    ${booking.status || "Pending"}
+                </span>
+            </td>
+
+            <td>
+                ${actionHTML}
+            </td>
+        `;
+
+        return row;
+    }
+
+    function createDateGroup(dateKey, bookings) {
+        var group = document.createElement("div");
+        group.className = "date-group";
+
+        var header = document.createElement("div");
+        header.className = "date-header";
+
+        header.innerHTML = `
+            <h3>${formatDate(dateKey)}</h3>
+
+            <div class="date-header-right">
+                <span class="date-count">
+                    ${bookings.length} Booking${bookings.length !== 1 ? "s" : ""}
+                </span>
+
+                <span class="date-arrow">▼</span>
+            </div>
+        `;
+
+        var content = document.createElement("div");
+        content.className = "date-content";
+
+        var wrapper = document.createElement("div");
+        wrapper.className = "table-wrapper";
+
+        var table = document.createElement("table");
+
+        table.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Booking ID</th>
+                    <th>Type</th>
+                    <th>Table</th>
+                    <th>Time</th>
+                    <th>Guests</th>
+                    <th>Food</th>
+                    <th>Total</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody></tbody>
+        `;
+
+        var tbody = table.querySelector("tbody");
+
+        bookings.forEach(function(booking) {
+            tbody.appendChild(createBookingRow(booking));
+        });
+
+        wrapper.appendChild(table);
+        content.appendChild(wrapper);
+
+        group.appendChild(header);
+        group.appendChild(content);
+
+        header.addEventListener("click", function() {
+            group.classList.toggle("closed");
+            content.classList.toggle("closed");
+        });
+
+        return group;
+    }
+
+    async function loadBookings() {
+        var loadingMessage = document.getElementById("loadingMessage");
+        var bookingGroups = document.getElementById("bookingGroups");
+        var emptyMessage = document.getElementById("emptyMessage");
+
+        loadingMessage.style.display = "block";
+        loadingMessage.className = "loading";
+        loadingMessage.innerHTML = "Loading bookings...";
+
+        bookingGroups.innerHTML = "";
+        emptyMessage.style.display = "none";
+
+        try {
+            var response = await fetch(API_URL, {
+                method: "GET",
+                headers: AUTH_HEADERS
+            });
+
+            var data = await response.json();
+
+            if (response.status === 401) {
+                sessionStorage.removeItem("adminToken");
+                window.location.href = "admin-login.html";
+                return;
+            }
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Failed to load bookings"
+                );
+            }
+
+            var bookings = data.bookings || [];
+
+            updateStats(bookings);
+
+            if (bookings.length === 0) {
+                loadingMessage.style.display = "none";
+                emptyMessage.style.display = "block";
+                return;
+            }
+
+            sortBookings(bookings);
+
+            var groups = groupBookingsByDate(bookings);
+
+            var dates = Object.keys(groups);
+
+            dates.sort(function(a, b) {
+                return a.localeCompare(b);
+            });
+
+            dates.forEach(function(dateKey) {
+                var group = createDateGroup(
+                    dateKey,
+                    groups[dateKey]
+                );
+
+                bookingGroups.appendChild(group);
+            });
+
+            loadingMessage.style.display = "none";
+
+        } catch (error) {
+            loadingMessage.className = "error-message";
+            loadingMessage.innerHTML =
+                "Unable to load bookings.<br><br>" +
+                error.message;
+        }
+    }
+
+    function updateStats(bookings) {
+        var total = bookings.length;
+
+        var pending = bookings.filter(function(booking) {
+            return booking.status === "Pending";
+        }).length;
+
+        var confirmed = bookings.filter(function(booking) {
+            return booking.status === "Confirmed";
+        }).length;
+
+        var rejected = bookings.filter(function(booking) {
+            return booking.status === "Rejected";
+        }).length;
+
+        document.getElementById("totalBookings").textContent = total;
+        document.getElementById("pendingBookings").textContent = pending;
+        document.getElementById("confirmedBookings").textContent = confirmed;
+        document.getElementById("rejectedBookings").textContent = rejected;
+    }
+
+    async function updateStatus(id, status) {
+        var message =
+            status === "Confirmed"
+                ? "Accept this booking?"
+                : "Reject this booking?";
+
+        if (!confirm(message)) {
+            return;
+        }
+
+        try {
+            var response = await fetch(
+                API_URL + "/" + id + "/status",
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + ADMIN_TOKEN
+                    },
+                    body: JSON.stringify({
+                        status: status
+                    })
+                }
+            );
+
+            var data = await response.json();
+
+            if (response.status === 401) {
+                sessionStorage.removeItem("adminToken");
+                window.location.href = "admin-login.html";
+                return;
+            }
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Failed to update booking"
+                );
+            }
+
+            await loadBookings();
+
+        } catch (error) {
+            alert("Error: " + error.message);
+        }
+    }
+
+    loadBookings();
+
+    setInterval(loadBookings, 15000);
+</script>
+
+</body>
+</html>

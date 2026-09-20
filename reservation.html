@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reserve Table - SmartCanteen</title>
+    <title>Reserve Table - SmartRestaurant</title>
     <link rel="stylesheet" href="style.css">
 
     <style>
@@ -79,6 +78,14 @@
             margin-bottom: 25px;
         }
 
+        .availability-message {
+            text-align: center;
+            margin-top: -10px;
+            margin-bottom: 20px;
+            color: #777;
+            font-size: 14px;
+        }
+
         .table-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -112,6 +119,13 @@
             box-shadow: 0 10px 25px rgba(184,137,69,0.25);
         }
 
+        .table-card.booked {
+            background: #f1f1f1;
+            border-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .table-icon {
             font-size: 32px;
         }
@@ -130,6 +144,12 @@
             color: #b27a32;
             font-size: 15px;
             font-weight: bold;
+        }
+
+        .booked-label {
+            color: #b33a3a !important;
+            font-weight: bold;
+            font-size: 12px !important;
         }
 
         .reservation-form {
@@ -162,6 +182,7 @@
             box-sizing: border-box;
             font-size: 15px;
             outline: none;
+            background: white;
         }
 
         .form-group input:focus,
@@ -184,6 +205,11 @@
 
         .confirm-btn:hover {
             background: #956d35;
+        }
+
+        .confirm-btn:disabled {
+            background: #aaa;
+            cursor: not-allowed;
         }
 
         @media (max-width: 800px) {
@@ -215,6 +241,10 @@
             .reservation-form {
                 padding: 20px;
             }
+
+            .reservation-title h1 {
+                font-size: 30px;
+            }
         }
     </style>
 </head>
@@ -222,7 +252,10 @@
 <body>
 
 <header class="navbar">
-    <div class="logo">🍽 SmartCanteen</div>
+
+    <div class="logo">
+        🍽 SmartRestaurant
+    </div>
 
     <nav>
         <a href="index.html">Home</a>
@@ -231,121 +264,293 @@
         <a href="summary.html">My Booking</a>
     </nav>
 
-    <button class="login-btn" onclick="showLogin()">Login</button>
+    <button
+        class="login-btn"
+        onclick="window.location.href='admin-login.html'"
+    >
+        Login
+    </button>
+
 </header>
 
 <main class="reservation-page">
 
     <div class="reservation-title">
+
         <h1>Reserve Your Table</h1>
-        <p>Choose your booking type and select your preferred table</p>
+
+        <p>
+            Choose your booking type and select your preferred table
+        </p>
+
     </div>
+
 
     <div class="booking-types">
 
-        <div id="normalCard"
-             class="booking-type-card"
-             onclick="selectBookingType('Normal')">
+        <div
+            id="normalCard"
+            class="booking-type-card"
+            onclick="selectBookingType('Normal')"
+        >
 
             <h3>Normal Booking</h3>
-            <p>Comfortable regular tables</p>
+
+            <p>
+                Comfortable regular tables
+            </p>
 
         </div>
 
-        <div id="premiumCard"
-             class="booking-type-card"
-             onclick="selectBookingType('Premium')">
+
+        <div
+            id="premiumCard"
+            class="booking-type-card"
+            onclick="selectBookingType('Premium')"
+        >
 
             <h3>Premium Booking</h3>
-            <p>Exclusive premium tables</p>
+
+            <p>
+                Exclusive premium tables
+            </p>
 
         </div>
 
     </div>
+
 
     <div class="table-section">
 
         <h2>Select Your Table</h2>
 
+        <div
+            id="availabilityMessage"
+            class="availability-message"
+        >
+            Select a date and time to see table availability.
+        </div>
+
         <div class="table-grid">
 
-            <div class="table-card normal-table"
-                 onclick="selectTable('N01', 50, this)">
+
+            <div
+                class="table-card normal-table"
+                data-table="N01"
+                onclick="selectTable('N01', 50, this)"
+            >
+
                 <div class="table-icon">🪑</div>
+
                 <strong>N01</strong>
+
                 <span>Normal Table</span>
+
                 <small>₹50</small>
+
             </div>
 
-            <div class="table-card normal-table"
-                 onclick="selectTable('N02', 50, this)">
+
+            <div
+                class="table-card normal-table"
+                data-table="N02"
+                onclick="selectTable('N02', 50, this)"
+            >
+
                 <div class="table-icon">🪑</div>
+
                 <strong>N02</strong>
+
                 <span>Normal Table</span>
+
                 <small>₹50</small>
+
             </div>
 
-            <div class="table-card normal-table"
-                 onclick="selectTable('N03', 50, this)">
+
+            <div
+                class="table-card normal-table"
+                data-table="N03"
+                onclick="selectTable('N03', 50, this)"
+            >
+
                 <div class="table-icon">🪑</div>
+
                 <strong>N03</strong>
+
                 <span>Normal Table</span>
+
                 <small>₹50</small>
+
             </div>
 
-            <div class="table-card normal-table"
-                 onclick="selectTable('N04', 50, this)">
+
+            <div
+                class="table-card normal-table"
+                data-table="N04"
+                onclick="selectTable('N04', 50, this)"
+            >
+
                 <div class="table-icon">🪑</div>
+
                 <strong>N04</strong>
+
                 <span>Normal Table</span>
+
                 <small>₹50</small>
+
             </div>
 
-            <div class="table-card premium-table"
-                 onclick="selectTable('P01', 150, this)">
+
+            <div
+                class="table-card premium-table"
+                data-table="P01"
+                onclick="selectTable('P01', 150, this)"
+            >
+
                 <div class="table-icon">👑</div>
+
                 <strong>P01</strong>
+
                 <span>Premium Table</span>
+
                 <small>₹150</small>
+
             </div>
 
-            <div class="table-card premium-table"
-                 onclick="selectTable('P02', 150, this)">
+
+            <div
+                class="table-card premium-table"
+                data-table="P02"
+                onclick="selectTable('P02', 150, this)"
+            >
+
                 <div class="table-icon">👑</div>
+
                 <strong>P02</strong>
+
                 <span>Premium Table</span>
+
                 <small>₹150</small>
+
             </div>
 
         </div>
 
     </div>
 
-    <div class="form-group">
-    <label for="bookingDate">Date</label>
-    <input type="date" id="bookingDate" autocomplete="off">
-</div>
 
-<div class="form-group">
-    <label for="bookingTime">Time</label>
-    <input type="time" id="bookingTime" autocomplete="off">
-</div>
+    <div class="reservation-form">
 
-<div class="form-group">
-    <label for="guests">Number of Guests</label>
-    <select id="guests" autocomplete="off">
-        <option value="" selected>Select Guests</option>
-        <option value="1">1 Guest</option>
-        <option value="2">2 Guests</option>
-        <option value="3">3 Guests</option>
-        <option value="4">4 Guests</option>
-        <option value="5">5 Guests</option>
-        <option value="6">6 Guests</option>
-        <option value="7">7 Guests</option>
-        <option value="8">8 Guests</option>
-    </select>
-</div>
-        <button class="confirm-btn" onclick="confirmBooking()">
+
+        <div class="form-group">
+
+            <label for="bookingDate">
+                Date
+            </label>
+
+            <input
+                type="date"
+                id="bookingDate"
+                autocomplete="off"
+            >
+
+        </div>
+
+
+        <div class="form-group">
+
+            <label for="bookingTime">
+                Time
+            </label>
+
+            <select
+                id="bookingTime"
+                autocomplete="off"
+            >
+
+                <option value="">
+                    Select Time
+                </option>
+
+                <option value="19:00">
+                    7:00 PM
+                </option>
+
+                <option value="20:00">
+                    8:00 PM
+                </option>
+
+                <option value="21:00">
+                    9:00 PM
+                </option>
+
+                <option value="22:00">
+                    10:00 PM
+                </option>
+
+            </select>
+
+        </div>
+
+
+        <div class="form-group">
+
+            <label for="guests">
+                Number of Guests
+            </label>
+
+            <select
+                id="guests"
+                autocomplete="off"
+            >
+
+                <option value="">
+                    Select Guests
+                </option>
+
+                <option value="1">
+                    1 Guest
+                </option>
+
+                <option value="2">
+                    2 Guests
+                </option>
+
+                <option value="3">
+                    3 Guests
+                </option>
+
+                <option value="4">
+                    4 Guests
+                </option>
+
+                <option value="5">
+                    5 Guests
+                </option>
+
+                <option value="6">
+                    6 Guests
+                </option>
+
+                <option value="7">
+                    7 Guests
+                </option>
+
+                <option value="8">
+                    8 Guests
+                </option>
+
+            </select>
+
+        </div>
+
+
+        <button
+            id="confirmButton"
+            class="confirm-btn"
+            onclick="confirmBooking()"
+        >
             Confirm Booking
         </button>
 
@@ -353,216 +558,1233 @@
 
 </main>
 
+
 <script>
-var bookingType = "";
-var tableNumber = "";
-var tableCharge = 0;
+
+var bookingType =
+    localStorage.getItem("bookingType") || "";
+
+var tableNumber =
+    localStorage.getItem("tableNumber") || "";
+
+var tableCharge =
+    Number(localStorage.getItem("tableCharge")) || 0;
+
+var API_BASE_URL =
+    "http://localhost:5000/api";
+
+var ALLOWED_TIMES = [
+    "19:00",
+    "20:00",
+    "21:00",
+    "22:00"
+];
+
+
+function getTodayLocal() {
+
+    var today = new Date();
+
+    var year =
+        today.getFullYear();
+
+    var month =
+        String(
+            today.getMonth() + 1
+        ).padStart(2, "0");
+
+    var day =
+        String(
+            today.getDate()
+        ).padStart(2, "0");
+
+    return (
+        year +
+        "-" +
+        month +
+        "-" +
+        day
+    );
+}
+
+
+function formatTime(time) {
+
+    var parts =
+        time.split(":");
+
+    var hour =
+        Number(parts[0]);
+
+    var minute =
+        parts[1];
+
+    var suffix =
+        hour >= 12
+            ? "PM"
+            : "AM";
+
+    var displayHour =
+        hour % 12;
+
+    if (displayHour === 0) {
+        displayHour = 12;
+    }
+
+    return (
+        displayHour +
+        ":" +
+        minute +
+        " " +
+        suffix
+    );
+}
+
 
 function selectBookingType(type) {
 
     bookingType = type;
+
     tableNumber = "";
+
     tableCharge = 0;
 
-    localStorage.setItem("bookingType", type);
-    localStorage.removeItem("tableNumber");
-    localStorage.setItem("tableCharge", "0");
+    localStorage.setItem(
+        "bookingType",
+        type
+    );
 
-    document.getElementById("normalCard").classList.remove("active");
-    document.getElementById("premiumCard").classList.remove("active");
+    localStorage.removeItem(
+        "tableNumber"
+    );
+
+    localStorage.setItem(
+        "tableCharge",
+        "0"
+    );
+
+    document
+        .getElementById("normalCard")
+        .classList.remove("active");
+
+    document
+        .getElementById("premiumCard")
+        .classList.remove("active");
+
 
     if (type === "Normal") {
-        document.getElementById("normalCard").classList.add("active");
+
+        document
+            .getElementById("normalCard")
+            .classList.add("active");
+
     }
+
 
     if (type === "Premium") {
-        document.getElementById("premiumCard").classList.add("active");
+
+        document
+            .getElementById("premiumCard")
+            .classList.add("active");
+
     }
 
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove("selected");
+
+        });
+
+
     showTables(type);
+
+    checkTableAvailability();
 }
+
 
 function showTables(type) {
 
-    var normalTables = document.querySelectorAll(".normal-table");
-    var premiumTables = document.querySelectorAll(".premium-table");
+    var normalTables =
+        document.querySelectorAll(
+            ".normal-table"
+        );
 
-    normalTables.forEach(function(table) {
-        table.style.display = "none";
-    });
+    var premiumTables =
+        document.querySelectorAll(
+            ".premium-table"
+        );
 
-    premiumTables.forEach(function(table) {
-        table.style.display = "none";
-    });
 
-    if (type === "Normal") {
+    normalTables.forEach(
+        function(table) {
 
-        normalTables.forEach(function(table) {
-            table.style.display = "flex";
-        });
+            table.style.display =
+                type === "Normal"
+                    ? "flex"
+                    : "none";
 
-    }
+        }
+    );
 
-    if (type === "Premium") {
 
-        premiumTables.forEach(function(table) {
-            table.style.display = "flex";
-        });
+    premiumTables.forEach(
+        function(table) {
 
-    }
+            table.style.display =
+                type === "Premium"
+                    ? "flex"
+                    : "none";
+
+        }
+    );
+
 }
 
-function selectTable(number, charge, element) {
-
-    tableNumber = number;
-    tableCharge = Number(charge);
-
-    document.querySelectorAll(".table-card").forEach(function(card) {
-        card.classList.remove("selected");
-    });
-
-    element.classList.add("selected");
-
-    localStorage.setItem("tableNumber", tableNumber);
-    localStorage.setItem("tableCharge", tableCharge);
-}
 
 function saveBookingDetails() {
 
-    var date = document.getElementById("bookingDate").value;
-    var time = document.getElementById("bookingTime").value;
-    var guests = document.getElementById("guests").value;
+    var date =
+        document.getElementById(
+            "bookingDate"
+        ).value;
 
-    localStorage.setItem("bookingType", bookingType);
-    localStorage.setItem("tableNumber", tableNumber);
-    localStorage.setItem("tableCharge", tableCharge);
-    localStorage.setItem("bookingDate", date);
-    localStorage.setItem("bookingTime", time);
-    localStorage.setItem("guests", guests);
+    var time =
+        document.getElementById(
+            "bookingTime"
+        ).value;
+
+    var guests =
+        document.getElementById(
+            "guests"
+        ).value;
+
+
+    localStorage.setItem(
+        "bookingType",
+        bookingType
+    );
+
+    localStorage.setItem(
+        "tableNumber",
+        tableNumber
+    );
+
+    localStorage.setItem(
+        "tableCharge",
+        tableCharge
+    );
+
+    localStorage.setItem(
+        "bookingDate",
+        date
+    );
+
+    localStorage.setItem(
+        "bookingTime",
+        time
+    );
+
+    localStorage.setItem(
+        "guests",
+        guests
+    );
 }
 
-function confirmBooking() {
 
-    var date = document.getElementById("bookingDate").value;
-    var time = document.getElementById("bookingTime").value;
-    var guests = document.getElementById("guests").value;
+async function getBookedTables(
+    date,
+    time
+) {
 
-    if (!bookingType) {
-        alert("Please select Normal or Premium booking.");
+    if (!date || !time) {
+        return [];
+    }
+
+
+    try {
+
+        var response =
+            await fetch(
+                API_BASE_URL +
+                "/bookings/availability?date=" +
+                encodeURIComponent(date) +
+                "&time=" +
+                encodeURIComponent(time)
+            );
+
+
+        var data =
+            await response.json();
+
+
+        if (
+            !response.ok ||
+            !data.success
+        ) {
+
+            throw new Error(
+                data.message ||
+                "Unable to check availability"
+            );
+
+        }
+
+
+        return Array.isArray(
+            data.bookedTables
+        )
+            ? data.bookedTables
+            : [];
+
+
+    } catch (error) {
+
+        console.error(
+            "Availability error:",
+            error
+        );
+
+        return null;
+    }
+}
+
+
+async function checkTableAvailability() {
+
+    var dateInput =
+        document.getElementById(
+            "bookingDate"
+        );
+
+    var timeInput =
+        document.getElementById(
+            "bookingTime"
+        );
+
+    var message =
+        document.getElementById(
+            "availabilityMessage"
+        );
+
+
+    if (
+        !dateInput ||
+        !dateInput.value
+    ) {
+
+        message.textContent =
+            "Select a date and time to see table availability.";
+
+        resetTableVisuals();
+
         return;
     }
 
-    if (!tableNumber) {
-        alert("Please select a table.");
+
+    if (
+        dateInput.value <
+        getTodayLocal()
+    ) {
+
+        message.textContent =
+            "Please select today or a future date.";
+
+        resetTableVisuals();
+
         return;
     }
+
+
+    if (
+        !timeInput ||
+        !timeInput.value
+    ) {
+
+        message.textContent =
+            "Select a reservation time to see table availability.";
+
+        resetTableVisuals();
+
+        return;
+    }
+
+
+    var bookedTables =
+        await getBookedTables(
+            dateInput.value,
+            timeInput.value
+        );
+
+
+    if (bookedTables === null) {
+
+        message.textContent =
+            "Unable to check availability. Please make sure the backend is running.";
+
+        resetTableVisuals();
+
+        return;
+    }
+
+
+    message.textContent =
+        "Availability for " +
+        formatTime(timeInput.value);
+
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            var table =
+                card.getAttribute(
+                    "data-table"
+                );
+
+            var booked =
+                bookedTables.includes(table);
+
+
+            card.classList.remove(
+                "selected"
+            );
+
+
+            var oldLabel =
+                card.querySelector(
+                    ".booked-label"
+                );
+
+
+            if (oldLabel) {
+                oldLabel.remove();
+            }
+
+
+            if (booked) {
+
+                card.classList.add(
+                    "booked"
+                );
+
+                card.style.opacity =
+                    "0.5";
+
+                card.style.pointerEvents =
+                    "none";
+
+                var label =
+                    document.createElement(
+                        "small"
+                    );
+
+                label.className =
+                    "booked-label";
+
+                label.textContent =
+                    "Booked at " +
+                    formatTime(
+                        timeInput.value
+                    );
+
+                card.appendChild(label);
+
+            } else {
+
+                card.classList.remove(
+                    "booked"
+                );
+
+                card.style.opacity =
+                    "1";
+
+                card.style.pointerEvents =
+                    "auto";
+
+            }
+
+        });
+
+
+    if (
+        tableNumber &&
+        bookedTables.includes(
+            tableNumber
+        )
+    ) {
+
+        tableNumber = "";
+
+        tableCharge = 0;
+
+        localStorage.removeItem(
+            "tableNumber"
+        );
+
+        localStorage.setItem(
+            "tableCharge",
+            "0"
+        );
+
+    }
+
+}
+
+
+function resetTableVisuals() {
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove(
+                "booked"
+            );
+
+            card.style.opacity =
+                "1";
+
+            card.style.pointerEvents =
+                "auto";
+
+            var oldLabel =
+                card.querySelector(
+                    ".booked-label"
+                );
+
+            if (oldLabel) {
+                oldLabel.remove();
+            }
+
+        });
+
+}
+
+
+async function selectTable(
+    number,
+    charge,
+    element
+) {
+
+    var date =
+        document.getElementById(
+            "bookingDate"
+        ).value;
+
+    var time =
+        document.getElementById(
+            "bookingTime"
+        ).value;
+
 
     if (!date) {
-        alert("Please select a date.");
+
+        alert(
+            "Please select a date first."
+        );
+
         return;
     }
+
 
     if (!time) {
-        alert("Please select a time.");
+
+        alert(
+            "Please select a reservation time first."
+        );
+
         return;
     }
 
-    if (!guests) {
-        alert("Please select the number of guests.");
+
+    if (
+        !ALLOWED_TIMES.includes(
+            time
+        )
+    ) {
+
+        alert(
+            "Please select 7 PM, 8 PM, 9 PM or 10 PM."
+        );
+
         return;
     }
+
+
+    var bookedTables =
+        await getBookedTables(
+            date,
+            time
+        );
+
+
+    if (bookedTables === null) {
+
+        alert(
+            "Unable to check table availability. Please make sure the backend is running."
+        );
+
+        return;
+    }
+
+
+    if (
+        bookedTables.includes(
+            number
+        )
+    ) {
+
+        alert(
+            number +
+            " is already booked at " +
+            formatTime(time) +
+            " on the selected date."
+        );
+
+        return;
+    }
+
+
+    tableNumber = number;
+
+    tableCharge =
+        Number(charge) || 0;
+
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove(
+                "selected"
+            );
+
+        });
+
+
+    if (element) {
+
+        element.classList.add(
+            "selected"
+        );
+
+    }
+
+
+    localStorage.setItem(
+        "tableNumber",
+        tableNumber
+    );
+
+    localStorage.setItem(
+        "tableCharge",
+        tableCharge
+    );
+
+    updateSummaryIfAvailable();
+}
+
+
+function saveDate() {
+
+    var date =
+        document.getElementById(
+            "bookingDate"
+        );
+
+
+    if (!date) {
+        return;
+    }
+
+
+    if (!date.value) {
+
+        localStorage.removeItem(
+            "bookingDate"
+        );
+
+        tableNumber = "";
+
+        tableCharge = 0;
+
+        localStorage.removeItem(
+            "tableNumber"
+        );
+
+        localStorage.setItem(
+            "tableCharge",
+            "0"
+        );
+
+        return;
+    }
+
+
+    if (
+        date.value <
+        getTodayLocal()
+    ) {
+
+        alert(
+            "Please select today or a future date."
+        );
+
+        date.value = "";
+
+        localStorage.removeItem(
+            "bookingDate"
+        );
+
+        return;
+    }
+
+
+    localStorage.setItem(
+        "bookingDate",
+        date.value
+    );
+
+
+    tableNumber = "";
+
+    tableCharge = 0;
+
+    localStorage.removeItem(
+        "tableNumber"
+    );
+
+    localStorage.setItem(
+        "tableCharge",
+        "0"
+    );
+
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove(
+                "selected"
+            );
+
+        });
+
+
+    checkTableAvailability();
+
+    updateSummaryIfAvailable();
+}
+
+
+function saveTime() {
+
+    var time =
+        document.getElementById(
+            "bookingTime"
+        );
+
+
+    if (!time) {
+        return;
+    }
+
+
+    if (!time.value) {
+
+        localStorage.removeItem(
+            "bookingTime"
+        );
+
+        return;
+    }
+
+
+    if (
+        !ALLOWED_TIMES.includes(
+            time.value
+        )
+    ) {
+
+        alert(
+            "Please select 7 PM, 8 PM, 9 PM or 10 PM."
+        );
+
+        time.value = "";
+
+        localStorage.removeItem(
+            "bookingTime"
+        );
+
+        return;
+    }
+
+
+    localStorage.setItem(
+        "bookingTime",
+        time.value
+    );
+
+
+    tableNumber = "";
+
+    tableCharge = 0;
+
+    localStorage.removeItem(
+        "tableNumber"
+    );
+
+    localStorage.setItem(
+        "tableCharge",
+        "0"
+    );
+
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove(
+                "selected"
+            );
+
+        });
+
+
+    checkTableAvailability();
+
+    updateSummaryIfAvailable();
+}
+
+
+function saveGuests() {
+
+    var guests =
+        document.getElementById(
+            "guests"
+        );
+
+
+    if (
+        guests &&
+        guests.value
+    ) {
+
+        localStorage.setItem(
+            "guests",
+            guests.value
+        );
+
+    } else {
+
+        localStorage.removeItem(
+            "guests"
+        );
+
+    }
+
+}
+
+
+function updateSummaryIfAvailable() {
+
+    if (
+        typeof updateSummary ===
+        "function"
+    ) {
+
+        updateSummary();
+
+    }
+
+}
+
+
+async function confirmBooking() {
+
+    var date =
+        document.getElementById(
+            "bookingDate"
+        );
+
+    var time =
+        document.getElementById(
+            "bookingTime"
+        );
+
+    var guests =
+        document.getElementById(
+            "guests"
+        );
+
+
+    if (!bookingType) {
+
+        alert(
+            "Please select Normal or Premium booking."
+        );
+
+        return;
+    }
+
+
+    if (
+        !date ||
+        !date.value
+    ) {
+
+        alert(
+            "Please select a date."
+        );
+
+        return;
+    }
+
+
+    if (
+        date.value <
+        getTodayLocal()
+    ) {
+
+        alert(
+            "Please select today or a future date."
+        );
+
+        return;
+    }
+
+
+    if (
+        !time ||
+        !time.value
+    ) {
+
+        alert(
+            "Please select a reservation time."
+        );
+
+        return;
+    }
+
+
+    if (
+        !ALLOWED_TIMES.includes(
+            time.value
+        )
+    ) {
+
+        alert(
+            "Please select 7 PM, 8 PM, 9 PM or 10 PM."
+        );
+
+        return;
+    }
+
+
+    if (!tableNumber) {
+
+        alert(
+            "Please select a table."
+        );
+
+        return;
+    }
+
+
+    if (
+        !guests ||
+        !guests.value
+    ) {
+
+        alert(
+            "Please select the number of guests."
+        );
+
+        return;
+    }
+
+
+    var bookedTables =
+        await getBookedTables(
+            date.value,
+            time.value
+        );
+
+
+    if (bookedTables === null) {
+
+        alert(
+            "Unable to verify table availability. Please make sure the backend is running."
+        );
+
+        return;
+    }
+
+
+    if (
+        bookedTables.includes(
+            tableNumber
+        )
+    ) {
+
+        alert(
+            "This table has already been booked for " +
+            formatTime(time.value) +
+            " on the selected date. Please choose another time or table."
+        );
+
+        tableNumber = "";
+
+        tableCharge = 0;
+
+        localStorage.removeItem(
+            "tableNumber"
+        );
+
+        localStorage.setItem(
+            "tableCharge",
+            "0"
+        );
+
+        await checkTableAvailability();
+
+        return;
+    }
+
 
     saveBookingDetails();
 
-    if (!localStorage.getItem("foodItems")) {
-        localStorage.setItem("foodItems", JSON.stringify([]));
+
+    if (!localStorage.getItem(
+        "foodItems"
+    )) {
+
+        localStorage.setItem(
+            "foodItems",
+            JSON.stringify([])
+        );
+
     }
 
-    window.location.href = "menu.html";
+
+    window.location.href =
+        "menu.html";
 }
 
-function showLogin() {
-    alert("Login feature will be available soon.");
-}
 
-document.addEventListener("DOMContentLoaded", function() {
+function loadSavedReservation() {
 
-    document.querySelectorAll(".normal-table").forEach(function(table) {
-        table.style.display = "none";
-    });
+    var date =
+        document.getElementById(
+            "bookingDate"
+        );
 
-    document.querySelectorAll(".premium-table").forEach(function(table) {
-        table.style.display = "none";
-    });
+    var time =
+        document.getElementById(
+            "bookingTime"
+        );
 
-    var savedType = localStorage.getItem("bookingType");
+    var guests =
+        document.getElementById(
+            "guests"
+        );
 
-    if (savedType === "Normal" || savedType === "Premium") {
-        bookingType = savedType;
 
-        showTables(savedType);
+    var savedDate =
+        localStorage.getItem(
+            "bookingDate"
+        );
 
-        if (savedType === "Normal") {
-            document.getElementById("normalCard").classList.add("active");
+    var savedTime =
+        localStorage.getItem(
+            "bookingTime"
+        );
+
+    var savedGuests =
+        localStorage.getItem(
+            "guests"
+        );
+
+
+    if (
+        date &&
+        savedDate &&
+        savedDate >= getTodayLocal()
+    ) {
+
+        date.value =
+            savedDate;
+
+    }
+
+
+    if (
+        time &&
+        savedTime &&
+        ALLOWED_TIMES.includes(
+            savedTime
+        )
+    ) {
+
+        time.value =
+            savedTime;
+
+    }
+
+
+    if (
+        guests &&
+        savedGuests
+    ) {
+
+        guests.value =
+            savedGuests;
+
+    }
+
+
+    tableNumber =
+        localStorage.getItem(
+            "tableNumber"
+        ) || "";
+
+    tableCharge =
+        Number(
+            localStorage.getItem(
+                "tableCharge"
+            )
+        ) || 0;
+
+
+    if (
+        bookingType === "Normal"
+    ) {
+
+        document
+            .getElementById(
+                "normalCard"
+            )
+            .classList.add("active");
+
+    }
+
+
+    if (
+        bookingType === "Premium"
+    ) {
+
+        document
+            .getElementById(
+                "premiumCard"
+            )
+            .classList.add("active");
+
+    }
+
+
+    showTables(
+        bookingType
+    );
+
+
+    document
+        .querySelectorAll(".table-card")
+        .forEach(function(card) {
+
+            card.classList.remove(
+                "selected"
+            );
+
+        });
+
+
+    if (tableNumber) {
+
+        var selectedCard =
+            document.querySelector(
+                '[data-table="' +
+                tableNumber +
+                '"]'
+            );
+
+        if (selectedCard) {
+            selectedCard.classList.add(
+                "selected"
+            );
         }
 
-        if (savedType === "Premium") {
-            document.getElementById("premiumCard").classList.add("active");
-        }
     }
 
-    var savedDate = localStorage.getItem("bookingDate");
-    var savedTime = localStorage.getItem("bookingTime");
-    var savedGuests = localStorage.getItem("guests");
 
-    if (savedDate) {
-        document.getElementById("bookingDate").value = savedDate;
-    }
+    checkTableAvailability();
 
-    if (savedTime) {
-        document.getElementById("bookingTime").value = savedTime;
-    }
-
-    if (savedGuests) {
-        document.getElementById("guests").value = savedGuests;
-    }
-
-});
-</script>
-<script>
-function resetReservationFields() {
-    var dateInput = document.getElementById("bookingDate");
-    var timeInput = document.getElementById("bookingTime");
-    var guestsInput = document.getElementById("guests");
-
-    if (dateInput) {
-        dateInput.value = "";
-    }
-
-    if (timeInput) {
-        timeInput.value = "";
-    }
-
-    if (guestsInput) {
-        guestsInput.selectedIndex = 0;
-        guestsInput.value = "";
-    }
-
-    localStorage.removeItem("bookingDate");
-    localStorage.removeItem("bookingTime");
-    localStorage.removeItem("guests");
+    updateSummaryIfAvailable();
 }
 
-document.addEventListener("DOMContentLoaded", function() {
-    resetReservationFields();
-});
 
-window.addEventListener("pageshow", function() {
-    resetReservationFields();
-});
+document.addEventListener(
+    "DOMContentLoaded",
+    function() {
+
+        var date =
+            document.getElementById(
+                "bookingDate"
+            );
+
+        var time =
+            document.getElementById(
+                "bookingTime"
+            );
+
+        var guests =
+            document.getElementById(
+                "guests"
+            );
+
+
+        if (date) {
+
+            date.min =
+                getTodayLocal();
+
+            date.addEventListener(
+                "change",
+                saveDate
+            );
+
+        }
+
+
+        if (time) {
+
+            time.addEventListener(
+                "change",
+                saveTime
+            );
+
+        }
+
+
+        if (guests) {
+
+            guests.addEventListener(
+                "change",
+                saveGuests
+            );
+
+        }
+
+
+        loadSavedReservation();
+
+    }
+);
+
 </script>
+
 </body>
 </html>
-
-
-
