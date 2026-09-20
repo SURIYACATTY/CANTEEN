@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Payment Successful</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f8f7f3;
+            font-family: Arial, sans-serif;
+        }
+
+        .success-box {
+            width: 90%;
+            max-width: 420px;
+            background: white;
+            padding: 40px 25px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+        }
+
+        .success-icon {
+            width: 75px;
+            height: 75px;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            background: #dff5e5;
+            color: #2e8b57;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+
+        .success-box h1 {
+            color: #2b2118;
+            margin-bottom: 12px;
+        }
+
+        .success-box p {
+            color: #777;
+            margin-bottom: 10px;
+        }
+
+        .booking-info {
+            margin: 20px 0;
+            padding: 15px;
+            background: #faf7f1;
+            border-radius: 12px;
+        }
+
+        .booking-info div {
+            display: flex;
+            justify-content: space-between;
+            padding: 7px 0;
+        }
+
+        .booking-info strong {
+            color: #2b2118;
+        }
+
+        .success-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: #b7893c;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .success-btn:hover {
+            background: #956f2e;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="success-box">
+
+        <div class="success-icon">
+            ✓
+        </div>
+
+        <h1>Payment Successful</h1>
+
+        <p>Your booking has been confirmed.</p>
+
+        <div class="booking-info">
+
+            <div>
+                <span>Table</span>
+                <strong id="successTable">-</strong>
+            </div>
+
+            <div>
+                <span>Date</span>
+                <strong id="successDate">-</strong>
+            </div>
+
+            <div>
+                <span>Amount</span>
+                <strong>₹<span id="successAmount">0</span></strong>
+            </div>
+
+        </div>
+
+        <button class="success-btn" onclick="goHome()">
+            Back to Home
+        </button>
+
+    </div>
+
+    <script src="script.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+
+            markBookingAsPaid();
+
+            var table = localStorage.getItem("tableNumber") || "-";
+            var date = localStorage.getItem("bookingDate") || "-";
+            var amount = localStorage.getItem("paymentAmount") || "0";
+
+            document.getElementById("successTable").textContent = table;
+            document.getElementById("successDate").textContent = date;
+            document.getElementById("successAmount").textContent = amount;
+        });
+
+        function goHome() {
+            window.location.href = "index.html";
+        }
+    </script>
+
+</body>
+</html>

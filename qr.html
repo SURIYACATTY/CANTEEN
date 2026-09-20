@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Payment QR</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            font-family: Arial, sans-serif;
+
+            background:
+                radial-gradient(circle at top left, #ffe0d6 0%, transparent 35%),
+                radial-gradient(circle at bottom right, #ffd2c5 0%, transparent 35%),
+                linear-gradient(135deg, #fff8f5, #f8f7f3);
+        }
+
+        .payment-card {
+            width: 430px;
+            max-width: 90%;
+            padding: 35px 30px;
+
+            background: rgba(255, 255, 255, 0.95);
+
+            border-radius: 25px;
+
+            text-align: center;
+
+            box-shadow:
+                0 20px 50px rgba(0, 0, 0, 0.12);
+
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+
+        .payment-icon {
+            width: 60px;
+            height: 60px;
+
+            margin: 0 auto 15px;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            border-radius: 50%;
+
+            background: #ff5a36;
+            color: white;
+
+            font-size: 28px;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: #222;
+            margin-bottom: 8px;
+        }
+
+        p {
+            color: #777;
+            font-size: 15px;
+            margin-bottom: 25px;
+        }
+
+        .qr-box {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+            padding: 15px;
+
+            background: white;
+
+            border-radius: 18px;
+
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        .qr-box img {
+            width: 300px;
+            height: 300px;
+            max-width: 100%;
+
+            object-fit: contain;
+        }
+
+        .scan-text {
+            margin-top: 20px;
+            margin-bottom: 0;
+
+            font-size: 14px;
+            color: #555;
+        }
+
+        .secure {
+            margin-top: 15px;
+
+            font-size: 13px;
+            color: #888;
+        }
+
+        @media (max-width: 500px) {
+
+            .payment-card {
+                padding: 25px 18px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .qr-box img {
+                width: 250px;
+                height: 250px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="payment-card">
+
+        <div class="payment-icon">
+            💳
+        </div>
+
+        <h1>Scan & Pay</h1>
+
+        <p>Scan the QR code using your UPI app</p>
+
+        <div class="qr-box">
+            <img src="qr.png" alt="Payment QR Code">
+        </div>
+
+        <p class="scan-text">
+            Google Pay • PhonePe • Paytm • Any UPI App
+        </p>
+
+        <div class="secure">
+            🔒 Secure Payment
+        </div>
+
+    </div>
+
+</body>
+</html>
