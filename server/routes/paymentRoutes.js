@@ -90,11 +90,17 @@ router.post("/create-order", async (req, res) => {
 
     } catch (error) {
         console.error("Create order error:");
-        console.error(error.message);
+        console.error(error);
+
+        const errorMessage =
+            (error && error.error && error.error.description) ||
+            (error && error.description) ||
+            (error && error.message) ||
+            JSON.stringify(error);
 
         res.status(500).json({
             success: false,
-            message: error.message
+            message: errorMessage
         });
     }
 });
@@ -121,9 +127,7 @@ router.post("/verify", async (req, res) => {
         const generatedSignature = crypto
             .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
             .update(
-                razorpay_order_id +
-                "|" +
-                razorpay_payment_id
+                razorpay_order_id + "|" + razorpay_payment_id
             )
             .digest("hex");
 
@@ -159,11 +163,17 @@ router.post("/verify", async (req, res) => {
 
     } catch (error) {
         console.error("Verification error:");
-        console.error(error.message);
+        console.error(error);
+
+        const errorMessage =
+            (error && error.error && error.error.description) ||
+            (error && error.description) ||
+            (error && error.message) ||
+            JSON.stringify(error);
 
         res.status(500).json({
             success: false,
-            message: error.message
+            message: errorMessage
         });
     }
 });
