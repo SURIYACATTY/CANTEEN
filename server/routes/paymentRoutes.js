@@ -2,15 +2,27 @@
 const express = require("express");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
-const Booking = require("../models/Booking");
+const { createClient } = require("@supabase/supabase-js");
 
 const router = express.Router();
+
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SECRET_KEY,
+    {
+        auth: {
+            autoRefreshToken: false,
+            persistSession: false
+        }
+    }
+);
 
 const razorpay = new Razorpay({
     key_id: process.env.RAZORPAY_KEY_ID,
     key_secret: process.env.RAZORPAY_KEY_SECRET
 });
 
+// CREATE RAZORPAY ORDER
 router.post("/create-order", async (req, res) => {
     try {
         const {
@@ -27,34 +39,33 @@ router.post("/create-order", async (req, res) => {
 
         const total = Number(amount);
 
-        if (!total || total <= 0) {
+        if (!Number.isFinite(total) || total <= 0) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid payment amount"
             });
         }
 
-        if (
-            !bookingType ||
-            !tableNumber ||
-            !date ||
-            !time ||
-            !guests
-        ) {
+        if (!bookingType || !tableNumber || !date || !time || !guests) {
             return res.status(400).json({
                 success: false,
                 message: "Incomplete booking details"
             });
         }
 
-        const existingPaidBooking = await Booking.findOne({
-            tableNumber: tableNumber,
-            date: date,
-            time: time,
-            paymentStatus: "Paid"
-        });
+        const { data: existingBooking, error: checkError } =
+            await supabase
+                .from("bookings")
+                .select("id")
+                .eq("table_number", String(tableNumber))
+                .eq("booking_date", date)
+                .eq("booking_time", time)
+                .eq("payment_status", "Paid")
+                .maybeSingle();
 
-        if (existingPaidBooking) {
+        if (checkError) throw checkError;
+
+        if (existingBooking) {
             return res.status(409).json({
                 success: false,
                 message: "This table is already booked for the selected date and time."
@@ -73,33 +84,29 @@ router.post("/create-order", async (req, res) => {
                 guests: String(guests),
                 tableCharge: String(Number(tableCharge) || 0),
                 foodTotal: String(Number(foodTotal) || 0),
-                foodItems: JSON.stringify(foodItems || [])
+                foodItems: JSON.stringify(
+                    Array.isArray(foodItems) ? foodItems : []
+                )
             }
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
-            order: order,
+            order,
             keyId: process.env.RAZORPAY_KEY_ID
         });
 
     } catch (error) {
-        console.error("Create order error:");
-        console.error(error);
+        console.error("Create order error:", error);
 
-        const errorMessage =
-            (error && error.error && error.error.description) ||
-            (error && error.description) ||
-            (error && error.message) ||
-            JSON.stringify(error);
-
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: errorMessage
+            message: "Unable to create payment order"
         });
     }
 });
 
+// VERIFY PAYMENT AND SAVE BOOKING IN SUPABASE
 router.post("/verify", async (req, res) => {
     try {
         const {
@@ -119,57 +126,82 @@ router.post("/verify", async (req, res) => {
             });
         }
 
+        // Verify Razorpay signature
         const generatedSignature = crypto
-            .createHmac(
-                "sha256",
-                process.env.RAZORPAY_KEY_SECRET
-            )
-            .update(
-                razorpay_order_id +
-                "|" +
-                razorpay_payment_id
-            )
+            .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+            .update(razorpay_order_id + "|" + razorpay_payment_id)
             .digest("hex");
 
-        if (generatedSignature !== razorpay_signature) {
+        const received = Buffer.from(razorpay_signature, "hex");
+        const generated = Buffer.from(generatedSignature, "hex");
+
+        if (
+            received.length !== generated.length ||
+            !crypto.timingSafeEqual(received, generated)
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Payment verification failed"
             });
         }
 
-        const order = await razorpay.orders.fetch(
-            razorpay_order_id
-        );
+        // Fetch order and payment directly from Razorpay
+        const order = await razorpay.orders.fetch(razorpay_order_id);
+        const payment = await razorpay.payments.fetch(razorpay_payment_id);
 
-        if (!order) {
+        if (!order || !payment) {
             return res.status(404).json({
                 success: false,
-                message: "Razorpay order not found"
+                message: "Payment details not found"
             });
         }
 
+        if (
+            payment.order_id !== razorpay_order_id ||
+            payment.amount !== order.amount ||
+            payment.status !== "captured"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment is not successfully captured"
+            });
+        }
+
+        // Prevent saving the same payment twice
+        const { data: previousBooking, error: previousError } =
+            await supabase
+                .from("bookings")
+                .select("id")
+                .eq("razorpay_order_id", razorpay_order_id)
+                .maybeSingle();
+
+        if (previousError) throw previousError;
+
+        if (previousBooking) {
+            return res.json({
+                success: true,
+                message: "Booking already confirmed",
+                bookingId: previousBooking.id
+            });
+        }
+
+        // Read booking details from Razorpay order notes
         const notes = order.notes || {};
 
-        var bookingType = notes.bookingType || "";
-        var tableNumber = notes.tableNumber || "";
-        var date = notes.date || "";
-        var time = notes.time || "";
-        var guests = Number(notes.guests) || 0;
-        var tableCharge = Number(notes.tableCharge) || 0;
-        var foodTotal = Number(notes.foodTotal) || 0;
+        const bookingType = notes.bookingType || "";
+        const tableNumber = notes.tableNumber || "";
+        const date = notes.date || "";
+        const time = notes.time || "";
+        const guests = Number(notes.guests) || 0;
+        const tableCharge = Number(notes.tableCharge) || 0;
+        const foodTotal = Number(notes.foodTotal) || 0;
 
-        var foodItems = [];
+        let foodItems = [];
 
         try {
-            foodItems = JSON.parse(
-                notes.foodItems || "[]"
-            );
-
-            if (!Array.isArray(foodItems)) {
-                foodItems = [];
-            }
-        } catch (error) {
+            foodItems = JSON.parse(notes.foodItems || "[]");
+            if (!Array.isArray(foodItems)) foodItems = [];
+        } catch {
             foodItems = [];
         }
 
@@ -178,7 +210,7 @@ router.post("/verify", async (req, res) => {
             !tableNumber ||
             !date ||
             !time ||
-            !guests
+            guests <= 0
         ) {
             return res.status(400).json({
                 success: false,
@@ -186,60 +218,66 @@ router.post("/verify", async (req, res) => {
             });
         }
 
-        const existingPaidBooking = await Booking.findOne({
-            tableNumber: tableNumber,
-            date: date,
-            time: time,
-            paymentStatus: "Paid"
-        });
+        // Check table availability again
+        const { data: existingBooking, error: checkError } =
+            await supabase
+                .from("bookings")
+                .select("id")
+                .eq("table_number", tableNumber)
+                .eq("booking_date", date)
+                .eq("booking_time", time)
+                .eq("payment_status", "Paid")
+                .maybeSingle();
 
-        if (existingPaidBooking) {
+        if (checkError) throw checkError;
+
+        if (existingBooking) {
             return res.status(409).json({
                 success: false,
                 message: "This table is already booked for the selected date and time."
             });
         }
 
-        const booking = new Booking({
-            bookingType: bookingType,
-            tableNumber: tableNumber,
-            date: date,
-            time: time,
+        // Save confirmed booking in Supabase
+        const bookingData = {
+            booking_type: bookingType,
+            table_number: tableNumber,
+            booking_date: date,
+            booking_time: time,
             guests: guests,
-            foodItems: foodItems,
-            tableCharge: tableCharge,
-            foodTotal: foodTotal,
-            totalAmount: Number(order.amount) / 100,
-            razorpayOrderId: razorpay_order_id,
-            paymentStatus: "Paid",
-            paymentId: razorpay_payment_id,
+            food_items: foodItems,
+            table_charge: tableCharge,
+            food_total: foodTotal,
+            total_amount: Number(order.amount) / 100,
+            razorpay_order_id: razorpay_order_id,
+            payment_status: "Paid",
+            payment_id: razorpay_payment_id,
             status: "Confirmed"
-        });
+        };
 
-        await booking.save();
+        const { data: booking, error: insertError } =
+            await supabase
+                .from("bookings")
+                .insert([bookingData])
+                .select("id")
+                .single();
 
-        res.json({
+        if (insertError) throw insertError;
+
+        return res.json({
             success: true,
             message: "Payment verified and booking confirmed successfully",
-            bookingId: booking._id
+            bookingId: booking.id
         });
 
     } catch (error) {
-        console.error("Verification error:");
-        console.error(error);
+        console.error("Payment verification error:", error);
 
-        const errorMessage =
-            (error && error.error && error.error.description) ||
-            (error && error.description) ||
-            (error && error.message) ||
-            JSON.stringify(error);
-
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: errorMessage
+            message: "Unable to verify payment or save booking"
         });
     }
 });
 
 module.exports = router;
-
