@@ -142,7 +142,6 @@
 
         <div class="form-group">
             <label for="email">Admin Email</label>
-
             <input
                 type="email"
                 id="email"
@@ -153,7 +152,6 @@
 
         <div class="form-group">
             <label for="password">Password</label>
-
             <input
                 type="password"
                 id="password"
@@ -180,78 +178,70 @@
 
 </div>
 
+<!-- Supabase CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- Supabase Configuration -->
+<script src="supabase-config.js"></script>
 
 <script>
-var API_URL = "http://localhost:5000/api/admin";
-
 document.getElementById("loginForm").addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    var email = document.getElementById("email").value.trim();
-    var password = document.getElementById("password").value;
-    var button = document.getElementById("loginButton");
-    var message = document.getElementById("message");
-
-    message.style.display = "none";
-    message.className = "message";
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const button = document.getElementById("loginButton");
+    const message = document.getElementById("message");
 
     button.disabled = true;
     button.textContent = "Logging in...";
+    message.style.display = "none";
 
     try {
-        var response = await fetch(API_URL + "/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
+
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: email,
+            password: password
         });
 
-        var data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(
-                data.message || "Invalid admin email or password"
-            );
+        if (error) {
+            throw error;
         }
 
-        if (!data.token) {
-            throw new Error(
-                "Login succeeded, but admin token was not received."
-            );
+        const { data: isAdmin, error: adminError } =
+            await supabaseClient.rpc("is_admin");
+
+        if (adminError) {
+            throw adminError;
         }
 
-        localStorage.setItem("adminToken", data.token);
-        sessionStorage.setItem("adminToken", data.token);
+        if (isAdmin !== true) {
+            await supabaseClient.auth.signOut();
+            throw new Error("You are not an authorized admin.");
+        }
 
-        message.textContent =
-            "Login successful. Opening dashboard...";
-
+        message.textContent = "Login successful! Opening dashboard...";
         message.className = "message success";
         message.style.display = "block";
 
-        setTimeout(function() {
-            window.location.href = "admin.html";
-        }, 500);
+        window.location.href = "admin.html";
 
     } catch (error) {
+
         message.textContent = error.message;
         message.className = "message error";
         message.style.display = "block";
 
     } finally {
+
         button.disabled = false;
         button.textContent = "Login";
+
     }
+
 });
 </script>
 
-
-
 </body>
 </html>
-
