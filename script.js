@@ -672,11 +672,17 @@ function searchFood() {
     });
 }
 
-function filterMenu(category) {
-    var cards =
-        document.querySelectorAll(
-            ".food-card"
-        );
+function filterCategory(category, button) {
+    filterMenu(category);
+
+    document.querySelectorAll(".category-btn").forEach(btn => {
+        btn.classList.remove("active");
+    });
+
+    if (button) {
+        button.classList.add("active");
+    }
+}
 
     cards.forEach(function(card) {
         var cardCategory =
