@@ -1,9 +1,9 @@
 
-const express = require("express");
-const cors = require("cors");
 require("dotenv").config();
 
-const connectDB = require("./config/db");
+const express = require("express");
+const cors = require("cors");
+
 const bookingRoutes = require("./routes/bookingRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
@@ -15,7 +15,8 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
     res.json({
-        message: "Smart Canteen Backend is Running"
+        success: true,
+        message: "Smart Canteen Supabase Backend is Running"
     });
 });
 
@@ -25,9 +26,6 @@ app.use("/api/admin", adminRoutes);
 
 const PORT = process.env.PORT || 5000;
 
-connectDB().then(() => {
-    app.listen(PORT, () => {
-        console.log(`Server running on port ${PORT}`);
-    });
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 });
-
