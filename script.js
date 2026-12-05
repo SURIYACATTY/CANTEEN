@@ -1248,22 +1248,7 @@ document.addEventListener(
     "DOMContentLoaded",
     async function() {
 
-        var isMenuPage =
-            document.getElementById(
-                "miniCart"
-            ) ||
-            document.getElementById(
-                "foodSearch"
-            );
-
-        if (isMenuPage) {
-            foodItems = [];
-
-            localStorage.setItem(
-                "foodItems",
-                JSON.stringify([])
-            );
-        }
+        
 
         await loadSavedBooking();
 
