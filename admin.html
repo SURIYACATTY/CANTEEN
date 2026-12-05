@@ -44,6 +44,8 @@
             padding: 10px 18px;
             border-radius: 8px;
             font-size: 14px;
+            border: none;
+            cursor: pointer;
         }
 
         .dashboard {
@@ -359,13 +361,15 @@
 <body>
 
 <header class="admin-header">
+
     <div class="admin-logo">
         🍽 <span>Smart</span>Canteen Admin
     </div>
 
-    <a href="index.html" class="back-btn">
-        Back to Website
-    </a>
+    <button onclick="logoutAdmin()" class="back-btn">
+        Logout
+    </button>
+
 </header>
 
 <main class="dashboard">
@@ -410,7 +414,7 @@
         </div>
 
         <div id="loadingMessage" class="loading">
-            Loading bookings...
+            Checking admin access...
         </div>
 
         <div id="bookingGroups"></div>
@@ -423,397 +427,495 @@
 
 </main>
 
+<!-- Supabase Library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- Supabase Configuration -->
+<script src="supabase-config.js"></script>
+
 <script>
-    var API_URL = "http://localhost:5000/api/bookings";
 
-    var ADMIN_TOKEN = sessionStorage.getItem("adminToken");
+let autoRefreshTimer = null;
 
-    if (!ADMIN_TOKEN) {
-        window.location.href = "admin-login.html";
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function(char) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[char];
+    });
+}
+
+/* DATE FORMAT */
+
+function formatDate(dateString) {
+
+    if (!dateString) {
+        return "Date Not Available";
     }
 
-    var AUTH_HEADERS = {
-        "Authorization": "Bearer " + ADMIN_TOKEN
-    };
+    const date = new Date(dateString + "T00:00:00");
 
-    function formatDate(dateString) {
-        if (!dateString) {
-            return "Date Not Available";
-        }
+    if (isNaN(date.getTime())) {
+        return dateString;
+    }
 
-        var date = new Date(dateString + "T00:00:00");
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+    });
+}
 
-        if (isNaN(date.getTime())) {
-            return dateString;
-        }
+/* TIME FORMAT */
 
-        return date.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "long",
-            year: "numeric"
+function formatTime(timeString) {
+
+    if (!timeString) {
+        return "-";
+    }
+
+    const parts = timeString.split(":");
+
+    if (parts.length < 2) {
+        return timeString;
+    }
+
+    let hour = Number(parts[0]);
+    const minute = parts[1];
+
+    const suffix = hour >= 12 ? "PM" : "AM";
+
+    hour = hour % 12;
+
+    if (hour === 0) {
+        hour = 12;
+    }
+
+    return hour + ":" + minute + " " + suffix;
+}
+
+/* STATUS CLASS */
+
+function getStatusClass(status) {
+
+    const value = String(status || "Pending").toLowerCase();
+
+    if (value === "confirmed") {
+        return "confirmed";
+    }
+
+    if (value === "rejected") {
+        return "rejected";
+    }
+
+    return "pending";
+}
+
+/* UPDATE STATISTICS */
+
+function updateStats(bookings) {
+
+    const total = bookings.length;
+
+    const pending = bookings.filter(function(booking) {
+        return String(booking.status).toLowerCase() === "pending";
+    }).length;
+
+    const confirmed = bookings.filter(function(booking) {
+        return String(booking.status).toLowerCase() === "confirmed";
+    }).length;
+
+    const rejected = bookings.filter(function(booking) {
+        return String(booking.status).toLowerCase() === "rejected";
+    }).length;
+
+    document.getElementById("totalBookings").textContent = total;
+    document.getElementById("pendingBookings").textContent = pending;
+    document.getElementById("confirmedBookings").textContent = confirmed;
+    document.getElementById("rejectedBookings").textContent = rejected;
+}
+
+/* CREATE BOOKING ROW */
+
+function createBookingRow(booking) {
+
+    const row = document.createElement("tr");
+
+    const foodItems = Array.isArray(booking.food_items)
+        ? booking.food_items
+        : [];
+
+    const foodHTML = foodItems.length > 0
+        ? foodItems.map(function(item) {
+            return escapeHTML(item.name || "Food") +
+                " x " + escapeHTML(item.quantity || 1);
+        }).join("<br>")
+        : "No food";
+
+    const status = booking.status || "Pending";
+
+    const statusClass = getStatusClass(status);
+
+    const paymentStatus = booking.payment_status || "Pending";
+
+    const paymentClass =
+        String(paymentStatus).toLowerCase() === "paid"
+            ? "payment-paid"
+            : "payment-pending";
+
+    let actionHTML = "";
+
+    if (String(status).toLowerCase() === "pending") {
+
+        actionHTML = `
+            <div class="action-buttons">
+                <button class="accept-btn" data-status="Confirmed">
+                    Accept
+                </button>
+
+                <button class="reject-btn" data-status="Rejected">
+                    Reject
+                </button>
+            </div>
+        `;
+
+    } else {
+
+        actionHTML = `
+            <span class="status ${statusClass}">
+                ${escapeHTML(status)}
+            </span>
+        `;
+
+    }
+
+    row.innerHTML = `
+        <td>${escapeHTML(String(booking.id || "").slice(-8))}</td>
+
+        <td>${escapeHTML(booking.booking_type || "-")}</td>
+
+        <td>
+            <strong>${escapeHTML(booking.table_number || "-")}</strong>
+        </td>
+
+        <td class="time-cell">
+            ${escapeHTML(formatTime(booking.booking_time))}
+        </td>
+
+        <td>${escapeHTML(booking.guests || "-")}</td>
+
+        <td class="food-list">${foodHTML}</td>
+
+        <td>
+            ₹${Number(booking.total_amount || 0).toFixed(2)}
+        </td>
+
+        <td class="${paymentClass}">
+            ${escapeHTML(paymentStatus)}
+        </td>
+
+        <td>
+            <span class="status ${statusClass}">
+                ${escapeHTML(status)}
+            </span>
+        </td>
+
+        <td>${actionHTML}</td>
+    `;
+
+    row.querySelectorAll("button[data-status]").forEach(function(button) {
+
+        button.addEventListener("click", function() {
+            updateStatus(booking.id, button.dataset.status);
         });
+
+    });
+
+    return row;
+}
+
+/* CREATE DATE GROUP */
+
+function createDateGroup(dateKey, bookings) {
+
+    const group = document.createElement("div");
+    group.className = "date-group";
+
+    const header = document.createElement("div");
+    header.className = "date-header";
+
+    header.innerHTML = `
+        <h3>${escapeHTML(formatDate(dateKey))}</h3>
+
+        <div class="date-header-right">
+            <span class="date-count">
+                ${bookings.length}
+                Booking${bookings.length !== 1 ? "s" : ""}
+            </span>
+
+            <span class="date-arrow">▼</span>
+        </div>
+    `;
+
+    const content = document.createElement("div");
+    content.className = "date-content";
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrapper";
+
+    const table = document.createElement("table");
+
+    table.innerHTML = `
+        <thead>
+            <tr>
+                <th>Booking ID</th>
+                <th>Type</th>
+                <th>Table</th>
+                <th>Time</th>
+                <th>Guests</th>
+                <th>Food</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody></tbody>
+    `;
+
+    const tbody = table.querySelector("tbody");
+
+    bookings.forEach(function(booking) {
+        tbody.appendChild(createBookingRow(booking));
+    });
+
+    wrapper.appendChild(table);
+    content.appendChild(wrapper);
+
+    group.appendChild(header);
+    group.appendChild(content);
+
+    header.addEventListener("click", function() {
+
+        group.classList.toggle("closed");
+        content.classList.toggle("closed");
+
+    });
+
+    return group;
+}
+
+/* ADMIN AUTHENTICATION */
+
+async function checkAdmin() {
+
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+
+        window.location.href = "admin-login.html";
+        return false;
+
     }
 
-    function formatTime(timeString) {
-        if (!timeString) {
-            return "-";
-        }
+    const { data: isAdmin, error: adminError } =
+        await supabaseClient.rpc("is_admin");
 
-        var parts = timeString.split(":");
+    if (adminError || isAdmin !== true) {
 
-        if (parts.length < 2) {
-            return timeString;
-        }
+        await supabaseClient.auth.signOut();
 
-        var hour = Number(parts[0]);
-        var minute = parts[1];
+        window.location.href = "admin-login.html";
+        return false;
 
-        var suffix = hour >= 12 ? "PM" : "AM";
-
-        hour = hour % 12;
-
-        if (hour === 0) {
-            hour = 12;
-        }
-
-        return hour + ":" + minute + " " + suffix;
     }
 
-    function getDateKey(booking) {
-        return booking.date || "unknown-date";
-    }
+    return true;
+}
 
-    function groupBookingsByDate(bookings) {
-        var groups = {};
+/* LOAD BOOKINGS */
 
-        bookings.forEach(function(booking) {
-            var dateKey = getDateKey(booking);
+async function loadBookings() {
+
+    const loadingMessage =
+        document.getElementById("loadingMessage");
+
+    const bookingGroups =
+        document.getElementById("bookingGroups");
+
+    const emptyMessage =
+        document.getElementById("emptyMessage");
+
+    loadingMessage.style.display = "block";
+    loadingMessage.className = "loading";
+    loadingMessage.textContent = "Loading bookings...";
+
+    bookingGroups.innerHTML = "";
+    emptyMessage.style.display = "none";
+
+    try {
+
+        const { data: bookings, error } = await supabaseClient
+            .from("bookings")
+            .select("*")
+            .order("booking_date", { ascending: true })
+            .order("booking_time", { ascending: true });
+
+        if (error) {
+            throw error;
+        }
+
+        const bookingList = bookings || [];
+
+        updateStats(bookingList);
+
+        if (bookingList.length === 0) {
+
+            loadingMessage.style.display = "none";
+            emptyMessage.style.display = "block";
+
+            return;
+
+        }
+
+        const groups = {};
+
+        bookingList.forEach(function(booking) {
+
+            const dateKey = booking.booking_date || "unknown-date";
 
             if (!groups[dateKey]) {
                 groups[dateKey] = [];
             }
 
             groups[dateKey].push(booking);
+
         });
 
-        return groups;
-    }
+        const dates = Object.keys(groups).sort();
 
-    function sortBookings(bookings) {
-        bookings.sort(function(a, b) {
-            var dateA = a.date || "";
-            var dateB = b.date || "";
+        dates.forEach(function(dateKey) {
 
-            if (dateA !== dateB) {
-                return dateA.localeCompare(dateB);
-            }
+            const group = createDateGroup(
+                dateKey,
+                groups[dateKey]
+            );
 
-            var timeA = a.time || "";
-            var timeB = b.time || "";
+            bookingGroups.appendChild(group);
 
-            return timeA.localeCompare(timeB);
         });
+
+        loadingMessage.style.display = "none";
+
+    } catch (error) {
+
+        loadingMessage.className = "error-message";
+
+        loadingMessage.textContent =
+            "Unable to load bookings: " + error.message;
+
+    }
+}
+
+/* ACCEPT / REJECT BOOKING */
+
+async function updateStatus(id, status) {
+
+    const confirmation = status === "Confirmed"
+        ? "Accept this booking?"
+        : "Reject this booking?";
+
+    if (!confirm(confirmation)) {
+        return;
     }
 
-    function createBookingRow(booking) {
-        var row = document.createElement("tr");
+    try {
 
-        var foodHTML = "No food";
+        const { data, error } = await supabaseClient
+            .from("bookings")
+            .update({
+                status: status,
+                updated_at: new Date().toISOString()
+            })
+            .eq("id", id)
+            .select("id");
 
-        if (booking.foodItems && booking.foodItems.length > 0) {
-            foodHTML = booking.foodItems.map(function(item) {
-                return (item.name || "Food") + " x " + (item.quantity || 1);
-            }).join("<br>");
+        if (error) {
+            throw error;
         }
 
-        var paymentClass =
-            booking.paymentStatus === "Paid"
-                ? "payment-paid"
-                : "payment-pending";
-
-        var statusClass =
-            booking.status === "Confirmed"
-                ? "confirmed"
-                : booking.status === "Rejected"
-                ? "rejected"
-                : "pending";
-
-        var actionHTML = "";
-
-        if (booking.status === "Pending") {
-            actionHTML = `
-                <div class="action-buttons">
-                    <button class="accept-btn"
-                        onclick="updateStatus('${booking._id}', 'Confirmed')">
-                        Accept
-                    </button>
-
-                    <button class="reject-btn"
-                        onclick="updateStatus('${booking._id}', 'Rejected')">
-                        Reject
-                    </button>
-                </div>
-            `;
-        } else {
-            actionHTML = `
-                <span class="status ${statusClass}">
-                    ${booking.status}
-                </span>
-            `;
+        if (!data || data.length === 0) {
+            throw new Error("Booking was not updated. Check admin permissions.");
         }
 
-        row.innerHTML = `
-            <td>${String(booking._id).slice(-8)}</td>
+        alert("Booking " + status + " successfully!");
 
-            <td>
-                ${booking.bookingType || "-"}
-            </td>
+        await loadBookings();
 
-            <td>
-                <strong>${booking.tableNumber || "-"}</strong>
-            </td>
+    } catch (error) {
 
-            <td class="time-cell">
-                ${formatTime(booking.time)}
-            </td>
+        alert("Error: " + error.message);
 
-            <td>
-                ${booking.guests || "-"}
-            </td>
+    }
+}
 
-            <td class="food-list">
-                ${foodHTML}
-            </td>
+/* ADMIN LOGOUT */
 
-            <td>
-                ₹${Number(booking.totalAmount || 0).toFixed(2)}
-            </td>
+async function logoutAdmin() {
 
-            <td class="${paymentClass}">
-                ${booking.paymentStatus || "Pending"}
-            </td>
-
-            <td>
-                <span class="status ${statusClass}">
-                    ${booking.status || "Pending"}
-                </span>
-            </td>
-
-            <td>
-                ${actionHTML}
-            </td>
-        `;
-
-        return row;
+    if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
     }
 
-    function createDateGroup(dateKey, bookings) {
-        var group = document.createElement("div");
-        group.className = "date-group";
+    const { error } = await supabaseClient.auth.signOut();
 
-        var header = document.createElement("div");
-        header.className = "date-header";
+    if (error) {
 
-        header.innerHTML = `
-            <h3>${formatDate(dateKey)}</h3>
+        alert("Logout failed: " + error.message);
+        return;
 
-            <div class="date-header-right">
-                <span class="date-count">
-                    ${bookings.length} Booking${bookings.length !== 1 ? "s" : ""}
-                </span>
-
-                <span class="date-arrow">▼</span>
-            </div>
-        `;
-
-        var content = document.createElement("div");
-        content.className = "date-content";
-
-        var wrapper = document.createElement("div");
-        wrapper.className = "table-wrapper";
-
-        var table = document.createElement("table");
-
-        table.innerHTML = `
-            <thead>
-                <tr>
-                    <th>Booking ID</th>
-                    <th>Type</th>
-                    <th>Table</th>
-                    <th>Time</th>
-                    <th>Guests</th>
-                    <th>Food</th>
-                    <th>Total</th>
-                    <th>Payment</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-
-            <tbody></tbody>
-        `;
-
-        var tbody = table.querySelector("tbody");
-
-        bookings.forEach(function(booking) {
-            tbody.appendChild(createBookingRow(booking));
-        });
-
-        wrapper.appendChild(table);
-        content.appendChild(wrapper);
-
-        group.appendChild(header);
-        group.appendChild(content);
-
-        header.addEventListener("click", function() {
-            group.classList.toggle("closed");
-            content.classList.toggle("closed");
-        });
-
-        return group;
     }
 
-    async function loadBookings() {
-        var loadingMessage = document.getElementById("loadingMessage");
-        var bookingGroups = document.getElementById("bookingGroups");
-        var emptyMessage = document.getElementById("emptyMessage");
+    window.location.href = "admin-login.html";
+}
 
-        loadingMessage.style.display = "block";
-        loadingMessage.className = "loading";
-        loadingMessage.innerHTML = "Loading bookings...";
+/* INITIALIZE DASHBOARD */
 
-        bookingGroups.innerHTML = "";
-        emptyMessage.style.display = "none";
+async function initializeDashboard() {
 
-        try {
-            var response = await fetch(API_URL, {
-                method: "GET",
-                headers: AUTH_HEADERS
-            });
+    try {
 
-            var data = await response.json();
+        const authorized = await checkAdmin();
 
-            if (response.status === 401) {
-                sessionStorage.removeItem("adminToken");
-                window.location.href = "admin-login.html";
-                return;
-            }
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to load bookings"
-                );
-            }
-
-            var bookings = data.bookings || [];
-
-            updateStats(bookings);
-
-            if (bookings.length === 0) {
-                loadingMessage.style.display = "none";
-                emptyMessage.style.display = "block";
-                return;
-            }
-
-            sortBookings(bookings);
-
-            var groups = groupBookingsByDate(bookings);
-
-            var dates = Object.keys(groups);
-
-            dates.sort(function(a, b) {
-                return a.localeCompare(b);
-            });
-
-            dates.forEach(function(dateKey) {
-                var group = createDateGroup(
-                    dateKey,
-                    groups[dateKey]
-                );
-
-                bookingGroups.appendChild(group);
-            });
-
-            loadingMessage.style.display = "none";
-
-        } catch (error) {
-            loadingMessage.className = "error-message";
-            loadingMessage.innerHTML =
-                "Unable to load bookings.<br><br>" +
-                error.message;
-        }
-    }
-
-    function updateStats(bookings) {
-        var total = bookings.length;
-
-        var pending = bookings.filter(function(booking) {
-            return booking.status === "Pending";
-        }).length;
-
-        var confirmed = bookings.filter(function(booking) {
-            return booking.status === "Confirmed";
-        }).length;
-
-        var rejected = bookings.filter(function(booking) {
-            return booking.status === "Rejected";
-        }).length;
-
-        document.getElementById("totalBookings").textContent = total;
-        document.getElementById("pendingBookings").textContent = pending;
-        document.getElementById("confirmedBookings").textContent = confirmed;
-        document.getElementById("rejectedBookings").textContent = rejected;
-    }
-
-    async function updateStatus(id, status) {
-        var message =
-            status === "Confirmed"
-                ? "Accept this booking?"
-                : "Reject this booking?";
-
-        if (!confirm(message)) {
+        if (!authorized) {
             return;
         }
 
-        try {
-            var response = await fetch(
-                API_URL + "/" + id + "/status",
-                {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": "Bearer " + ADMIN_TOKEN
-                    },
-                    body: JSON.stringify({
-                        status: status
-                    })
-                }
-            );
+        await loadBookings();
 
-            var data = await response.json();
+        autoRefreshTimer = setInterval(function() {
+            loadBookings();
+        }, 15000);
 
-            if (response.status === 401) {
-                sessionStorage.removeItem("adminToken");
-                window.location.href = "admin-login.html";
-                return;
-            }
+    } catch (error) {
 
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to update booking"
-                );
-            }
+        document.getElementById("loadingMessage").className =
+            "error-message";
 
-            await loadBookings();
+        document.getElementById("loadingMessage").textContent =
+            "Dashboard error: " + error.message;
 
-        } catch (error) {
-            alert("Error: " + error.message);
-        }
     }
+}
 
-    loadBookings();
+initializeDashboard();
 
-    setInterval(loadBookings, 15000);
 </script>
 
 </body>
