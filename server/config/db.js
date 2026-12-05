@@ -1,22 +1,31 @@
-const mongoose = require("mongoose");
 
-const connectDB = async () => {
-    try {
-        await mongoose.connect(process.env.MONGO_URI, {
-            serverSelectionTimeoutMS: 15000,
-            connectTimeoutMS: 15000,
-            socketTimeoutMS: 15000,
-            autoSelectFamily: true,
-            autoSelectFamilyAttemptTimeout: 5000
-        });
+require("dotenv").config();
 
-        console.log("MongoDB connected successfully");
-    } catch (error) {
-        console.error("MongoDB connection failed");
-        console.error("Message:", error.message);
-        console.error("Reason:", error.reason || "No additional reason");
-        process.exit(1);
-    }
-};
+const express = require("express");
+const cors = require("cors");
 
-module.exports = connectDB;
+const bookingRoutes = require("./routes/bookingRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+app.get("/", (req, res) => {
+    res.json({
+        success: true,
+        message: "Smart Canteen Supabase Backend is Running"
+    });
+});
+
+app.use("/api/bookings", bookingRoutes);
+app.use("/api/payment", paymentRoutes);
+app.use("/api/admin", adminRoutes);
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});
